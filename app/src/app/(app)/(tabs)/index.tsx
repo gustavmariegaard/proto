@@ -14,7 +14,7 @@ import { readCache, readCacheSync, writeCache } from '@/lib/cache';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import type { PostCard as Post } from '@/lib/types';
-import { color, TAB_SPACE } from '@/theme/tokens';
+import { color, shadow, TAB_SPACE } from '@/theme/tokens';
 
 const PAGE = 20;
 type Feed = 'venner' | 'interesser';
@@ -233,7 +233,8 @@ export default function Home() {
 }
 
 const s = StyleSheet.create({
-  asPage: { height: 40, borderRadius: 999 },
+  // Samme skygge som Brugere/Interesser, så den skiller sig fra baggrunden
+  asPage: { height: 40, borderRadius: 999, ...shadow.tabbar, shadowOffset: { width: 0, height: 0 }, shadowRadius: 12 },
   asPageIn: { height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14 },
   root: { flex: 1, backgroundColor: color.bgApp },
   list: { paddingHorizontal: 20, paddingTop: SWITCH_H + 8, paddingBottom: TAB_SPACE },

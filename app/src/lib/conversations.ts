@@ -37,4 +37,7 @@ export const isUnread = (c: ConversationRow, me: string) =>
 
 export async function markRead(conversationId: string, me: string) {
   await supabase.from('conversation_members').update({ last_read_at: new Date().toISOString() }).eq('conversation_id', conversationId).eq('user_id', me);
+  // Prikken ved beskedikonet forsvinder med det samme
+  const { refreshUnread } = await import('./unread');
+  refreshUnread();
 }

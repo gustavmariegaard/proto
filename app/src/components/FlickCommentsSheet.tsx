@@ -186,7 +186,7 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
             onPress={send}
             style={({ pressed }) => [s.send, !text.trim() && s.sendOff, pressed && { transform: [{ scale: 0.94 }] }]}
           >
-            <Icon name="send" size={20} color={text.trim() ? color.ink900 : color.textSecondary} />
+            <Icon name="arrow-up" size={20} stroke={2.5} color={text.trim() ? color.ink900 : color.textSecondary} />
           </Pressable>
         </View>
       }

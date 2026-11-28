@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { useSession } from './session';
+import { isUnread, myConversations } from './conversations';
+
+/** Bed alle tællere om at hente igen (fx når en samtale er læst) */
+const listeners = new Set<() => void>();
+export const refreshUnread = () => listeners.forEach((l) => l());
 
 type Unread = { messages: number; notifications: number };
 
@@ -14,14 +19,18 @@ export function useUnread(): Unread {
     if (!uid) return;
     let alive = true;
     const load = async () => {
-      const [{ count: n }, { data: convs }] = await Promise.all([
+      const [{ count: n }, convs] = await Promise.all([
         supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null),
-        supabase.from('conversation_members').select('conversation_id, last_read_at, conversations(last_message_at)').eq('user_id', uid),
+        // Samme regel som i Beskeder: ulæst = sidste besked er fra en anden og nyere end dit sidste besøg
+        myConversations().catch(() => []),
       ]);
-      const m = (convs ?? []).filter((c: any) => c.conversations && c.conversations.last_message_at > c.last_read_at).length;
+      const m = convs.filter((c) => isUnread(c, uid)).length;
       if (alive) setU({ messages: m, notifications: n ?? 0 });
     };
     load();
+    listeners.add(load);
+    const onVisible = () => document.visibilityState === 'visible' && load();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
     const ch = supabase
       // Unikt navn pr. brug: hooken bruges flere steder på samme tid (bundmenu og Hjem)
       .channel(`unread-${uid}-${Math.random().toString(36).slice(2)}`)
@@ -31,6 +40,8 @@ export function useUnread(): Unread {
     const t = setInterval(load, 30000);
     return () => {
       alive = false;
+      listeners.delete(load);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
       clearInterval(t);
       supabase.removeChannel(ch);
     };

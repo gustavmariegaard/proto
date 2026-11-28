@@ -40,7 +40,13 @@ export function MarketEventsShell({ children, onRefresh }: { children: ReactNode
       {/* Samme bundmenu og Mere-ark som fanerne: ingen fane er markeret her, Mere kun mens arket er åbent */}
       <TabBar
         current={more ? 'mere' : undefined}
-        onPress={(name) => (name === 'ny' ? router.push('/opret') : name === 'mere' ? setMore(true) : router.navigate(name === 'index' ? '/' : `/${name}`))}
+        // Mere slår arket til og fra. Et tryk på en anden fane lukker arket og går derhen.
+        onPress={(name) => {
+          if (name === 'mere') return setMore((m) => !m);
+          setMore(false);
+          if (name === 'ny') router.push('/opret');
+          else router.navigate(name === 'index' ? '/' : `/${name}`);
+        }}
       />
       <MoreSheet open={more} onClose={() => setMore(false)} />
     </View>

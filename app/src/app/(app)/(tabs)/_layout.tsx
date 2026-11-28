@@ -19,9 +19,13 @@ function Bar({ state }: BottomTabBarProps) {
     <>
       <TabBar
         current={current}
-        onPress={(name) =>
-          name === 'ny' ? router.push('/opret') : name === 'mere' ? setMore(true) : router.navigate(name === 'index' ? '/' : `/${name}`)
-        }
+        // Mere slår arket til og fra. Et tryk på en anden fane lukker arket og går derhen.
+        onPress={(name) => {
+          if (name === 'mere') return setMore((m) => !m);
+          setMore(false);
+          if (name === 'ny') router.push('/opret');
+          else router.navigate(name === 'index' ? '/' : `/${name}`);
+        }}
       />
       <MoreSheet open={more} onClose={() => setMore(false)} />
     </>
