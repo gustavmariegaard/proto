@@ -105,6 +105,7 @@ function PersonDebate() {
         />
       </View>
       <SegmentedControl
+        glass
         label="Vis debat fra"
         value={mode}
         onChange={(m) => {
