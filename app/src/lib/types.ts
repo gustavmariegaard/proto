@@ -85,7 +85,7 @@ export type NotificationRow = {
   /** page_role/page_invite: rollen (admin, redaktoer, moderator); page_invite kan have ':godkendt' eller ':afvist' bagefter */
   detail?: string | null;
   page_id?: string | null;
-  page?: { name: string; handle: string } | null;
+  page?: { name: string; handle: string; avatar_path?: string | null } | null;
   created_at: string;
   read_at: string | null;
   actor: Pick<Profile, 'id' | 'username' | 'name' | 'avatar_path'> | null;

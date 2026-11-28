@@ -5,6 +5,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { imageSource } from '@/lib/media';
 import { deletePost, hidePost, muteInDebate, setLike, setSaved } from '@/lib/posts';
 import { useMe } from '@/lib/session';
+import { useActingAs } from '@/lib/actingAs';
+import { cachedPageLiked, pageLiked, setPageLike } from '@/lib/pageActions';
 import { ago, fmtNumber } from '@/lib/time';
 import type { PostCard as Post } from '@/lib/types';
 import { color, font, radius } from '@/theme/tokens';
@@ -58,7 +60,28 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
   const first = post.author_name.split(' ')[0];
   const ctx = post.group_id ? `/grupper/${post.group_id}` : post.event_id ? `/begivenheder/${post.event_id}` : null;
 
+  // Som side: hjertet er sidens eget (som på Facebook/Instagram)
+  const { acting } = useActingAs(me.id);
+  const asPage = acting.kind === 'side' ? acting : null;
+  const [pageLike, setPageLikeState] = useState<boolean | null>(() => (asPage ? (cachedPageLiked(post.id, asPage.id) ?? null) : null));
+  useEffect(() => {
+    if (!asPage) return;
+    let alive = true;
+    pageLiked(post.id, asPage.id).then((v) => alive && setPageLikeState(v));
+    return () => {
+      alive = false;
+    };
+  }, [post.id, asPage?.id]);
+  const shownLiked = asPage ? !!pageLike : liked;
+
   const toggleLike = () => {
+    if (asPage) {
+      const on = !pageLike;
+      setPageLikeState(on);
+      setLikes((n) => n + (on ? 1 : -1));
+      setPageLike(post.id, asPage.id, me.id, on);
+      return;
+    }
     setLiked(!liked);
     setLikes((n) => n + (liked ? -1 : 1));
     setLike(post.id, me.id, !liked);
@@ -201,7 +224,7 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
 
       <View style={s.actions}>
         {/* Hjerter overalt. Kun Offentlig debat har enig/uenig (ovenfor). */}
-        {!debate && <ActionPill showZero={!feed} icon={liked ? 'heart-filled' : 'heart'} label="Synes godt om" count={likes} on={liked} tint={liked ? color.ink700 : undefined} onPress={toggleLike} />}
+        {!debate && <ActionPill showZero={!feed} icon={shownLiked ? 'heart-filled' : 'heart'} label={asPage ? `Synes godt om som ${asPage.name}` : 'Synes godt om'} count={likes} on={shownLiked} tint={shownLiked ? color.ink700 : undefined} onPress={toggleLike} />}
         <ActionPill icon="chat" label="Kommentarer" count={comments} onPress={onComments ?? (() => setSheet(true))} />
         <ActionPill icon="send" label="Del" onPress={() => router.push(`/opslag/${post.id}/del`)} />
         <ActionPill

@@ -27,6 +27,9 @@ const inviteDetail = (d?: string | null) => {
   return { role, state: state as 'godkendt' | 'afvist' | undefined };
 };
 
+/** Like eller kommentar givet som en side */
+const asPageActor = (n: Row) => (n.type === 'like' || n.type === 'comment') && !!n.page_id && !!n.page;
+
 /** Teksten efter navnet (prototypen: "Mette Lund kommenterede dit opslag.") */
 function sentence(n: Row, requestOpen: boolean, accepted: boolean, invite?: InviteState) {
   const who = n.actor?.name ?? '';
@@ -36,10 +39,11 @@ function sentence(n: Row, requestOpen: boolean, accepted: boolean, invite?: Invi
       return `${who} begyndte at følge dig.`;
     case 'follow_request':
       return accepted ? `${who} følger dig nu.` : requestOpen ? `${who} vil gerne følge dig.` : `${who} bad om at følge dig.`;
+    // Liket eller kommenteret som en side: siden står som afsender
     case 'like':
-      return `${who} synes godt om dit opslag.`;
+      return `${n.page_id && n.page ? n.page.name : who} synes godt om dit opslag.`;
     case 'comment':
-      return `${who} kommenterede dit opslag.`;
+      return `${n.page_id && n.page ? n.page.name : who} kommenterede dit opslag.`;
     case 'note':
       return 'Læsere har tilføjet kontekst til dit opslag.';
     case 'message':
@@ -101,7 +105,7 @@ export default function Notifications() {
     const query = (cols: string) => supabase.from('notifications').select(cols).neq('type', 'message').order('created_at', { ascending: false }).limit(100);
     const [res, { data: req }] = await Promise.all([
       // Med side og rolle ("X tilføjede dig som redaktør på Siden")
-      query(`${base}, detail, page_id, page:pages(name, handle)`),
+      query(`${base}, detail, page_id, page:pages(name, handle, avatar_path)`),
       supabase.from('follows').select('follower_id').eq('followee_id', me.id).eq('status', 'pending'),
     ]);
     // Databasen kender endnu ikke sider på notifikationer: hent uden
@@ -209,7 +213,11 @@ export default function Notifications() {
     const showFollowBack = n.type === 'follow' && !!n.actor && n.actor.id !== me.id;
     const row = (
       <View style={s.row}>
-        <Avatar name={n.actor?.name ?? 'ciircle'} path={n.actor?.avatar_path} />
+        {asPageActor(n) ? (
+          <Avatar name={n.page!.name} path={n.page!.avatar_path ?? null} />
+        ) : (
+          <Avatar name={n.actor?.name ?? 'ciircle'} path={n.actor?.avatar_path} />
+        )}
         <View style={s.text}>
           <T v="bodyS">{text}</T>
           <T v="caption" c={color.textSecondary}>

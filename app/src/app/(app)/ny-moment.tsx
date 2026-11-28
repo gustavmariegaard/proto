@@ -95,7 +95,7 @@ function Camera() {
   const camera = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync().catch(() => null);
     if (perm && !perm.granted) return fromAsset(await pickMedia(true));
-    const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'], quality: 0.8, videoMaxDuration: 60 }).catch(() => null);
+    const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'], quality: 0.8, videoMaxDuration: 60, videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium }).catch(() => null);
     if (res && !res.canceled) fromAsset(res.assets?.[0]);
   };
   const gallery = async () => fromAsset(await pickMedia(true));

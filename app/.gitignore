@@ -42,3 +42,5 @@ yarn-error.*
 
 # Lokale nøgler
 .env
+e2e/.creds.json
+e2e/screens/

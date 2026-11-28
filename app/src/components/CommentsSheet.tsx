@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useMe } from '@/lib/session';
+import { useActingAs } from '@/lib/actingAs';
 import { supabase } from '@/lib/supabase';
 import { ago } from '@/lib/time';
 import { color, font, TAP } from '@/theme/tokens';
@@ -24,6 +25,11 @@ export type CommentRow = {
   likes: number;
   liked: boolean;
   replies: number;
+  /** Skrevet som en side (vises med sidens navn og billede) */
+  page_id?: string | null;
+  page_name?: string | null;
+  page_handle?: string | null;
+  page_avatar_path?: string | null;
 };
 
 type Props = {
@@ -39,6 +45,9 @@ type Props = {
 /** Kommentarer som ark (prototypens CommentsSheet): halv højde fra start, kan trækkes op. */
 export function CommentsSheet({ postId, postAuthorId, open, onClose, onCount }: Props) {
   const me = useMe();
+  // Som side: kommentarer skrives som siden
+  const { acting } = useActingAs(me.id);
+  const asPage = acting.kind === 'side' ? acting : null;
   const [list, setList] = useState<CommentRow[]>([]);
   const [order, setOrder] = useState<CommentOrder>('relevante');
   const [text, setText] = useState('');
@@ -63,7 +72,7 @@ export function CommentsSheet({ postId, postAuthorId, open, onClose, onCount }: 
     setSending(true);
     // Kun én tråd-dybde: svar på et svar hænger under den øverste kommentar
     const parent = replyTo ? (replyTo.parent_id ?? replyTo.id) : null;
-    const { error } = await supabase.from('comments').insert({ post_id: postId, author_id: me.id, parent_id: parent, text: t });
+    const { error } = await supabase.from('comments').insert({ post_id: postId, author_id: me.id, parent_id: parent, text: t, ...(asPage ? { page_id: asPage.id } : {}) });
     setSending(false);
     if (error) return;
     setText('');
@@ -86,7 +95,7 @@ export function CommentsSheet({ postId, postAuthorId, open, onClose, onCount }: 
 
   const reply = (c: CommentRow) => {
     setReplyTo(c);
-    setText(`@${c.author_name.split(' ')[0]} `);
+    setText(`@${c.page_id ? (c.page_handle ?? c.page_name) : c.author_name.split(' ')[0]} `);
     input.current?.focus();
   };
 
@@ -105,13 +114,13 @@ export function CommentsSheet({ postId, postAuthorId, open, onClose, onCount }: 
       dim={false}
       footer={
         <View style={s.composer}>
-          <Avatar name={me.name} path={me.avatar_path} />
+          <Avatar name={asPage ? asPage.name : me.name} path={asPage ? asPage.avatar_path : me.avatar_path} />
           <TextInput
             ref={input}
             style={[s.field, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
-            placeholder="Tilføj en kommentar"
+            placeholder={asPage ? `Kommentér som ${asPage.name}` : 'Tilføj en kommentar'}
             placeholderTextColor={color.textSecondary}
-            accessibilityLabel="Tilføj en kommentar"
+            accessibilityLabel={asPage ? `Kommentér som ${asPage.name}` : 'Tilføj en kommentar'}
             value={text}
             onChangeText={(t) => {
               setText(t);
@@ -147,22 +156,28 @@ export function CommentsSheet({ postId, postAuthorId, open, onClose, onCount }: 
         )}
         {sorted.map((c) => {
           const own = c.author_id === me.id;
+          // Skrevet som en side: sidens navn og billede, og et tryk åbner siden
+          const asSide = !!c.page_id;
+          const who = asSide ? (c.page_name ?? c.author_name) : c.author_name;
+          const handle = asSide ? (c.page_handle ?? c.author_username) : c.author_username;
+          const open = () => router.push(asSide ? `/sider/${c.page_handle}` : `/bruger/${c.author_username}`);
           return (
             <View key={c.id} style={[s.comment, c.parent_id && s.reply]}>
-              <Avatar name={c.author_name} path={c.author_avatar_path} />
+              <Avatar name={who} path={asSide ? c.page_avatar_path : c.author_avatar_path} />
               <View style={s.text}>
                 <View style={s.name}>
-                  <T v="headingS" numberOfLines={1} onPress={() => router.push(`/bruger/${c.author_username}`)}>
-                    {c.author_name}
+                  <T v="headingS" numberOfLines={1} onPress={open} style={{ flexShrink: 1 }}>
+                    {who}
                   </T>
-                  {c.author_id === postAuthorId && (
+                  {asSide && <Icon name="building" size={13} color={color.textSecondary} />}
+                  {!asSide && c.author_id === postAuthorId && (
                     <T v="captionStrong" c={color.textSecondary}>
                       Forfatter
                     </T>
                   )}
                 </View>
                 <T v="caption" c={color.textSecondary}>
-                  @{c.author_username} · {ago(c.created_at)}
+                  @{handle} · {ago(c.created_at)}
                 </T>
                 <T v="bodyS">{c.text}</T>
                 <View style={s.actions}>

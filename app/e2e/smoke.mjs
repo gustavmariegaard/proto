@@ -1,0 +1,179 @@
+// Røgtest: klikker appens vigtigste skærme igennem i en telefonstørrelse og fejler,
+// hvis en skærm går ned (fx hvid skærm), viser en fejl eller mangler sit indhold.
+// Kør: E2E_URL=http://localhost:8081 node e2e/smoke.mjs   (efter node e2e/setup.mjs)
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+
+// Playwright installeres kun til testen (ikke en del af appen)
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+
+const U = (process.env.E2E_URL || 'http://localhost:8081').replace(/\/$/, '');
+const creds = JSON.parse(fs.readFileSync(new URL('./.creds.json', import.meta.url), 'utf8'));
+const shots = new URL('./screens/', import.meta.url);
+fs.mkdirSync(shots, { recursive: true });
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, geolocation: { latitude: 57.048, longitude: 9.919 }, permissions: ['geolocation'] });
+const page = await ctx.newPage();
+const errors = [];
+const failures = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => {
+  // Reacts egne advarsler om hooks og nedbrud tæller som fejl
+  if (m.type() === 'error' && /hooks|Rendered (more|fewer)|Maximum update depth|is not a function|Cannot read properties|undefined is not/i.test(m.text())) errors.push(m.text().slice(0, 300));
+});
+
+let step = 0;
+async function check(name, fn) {
+  step++;
+  const before = errors.length;
+  try {
+    await fn();
+    await page.waitForTimeout(600);
+    // Hvid skærm: næsten ingen tekst på siden
+    const text = await page.evaluate(() => document.body.innerText.trim().length);
+    if (text < 15) throw new Error('skærmen er tom (hvid skærm?)');
+    if (errors.length > before) throw new Error(errors.slice(before).join(' | '));
+    console.log(`✓ ${name}`);
+  } catch (e) {
+    failures.push(`${name}: ${e.message.split('\n')[0]}`);
+    console.log(`✗ ${name}: ${e.message.split('\n')[0]}`);
+    await page.screenshot({ path: new URL(`${String(step).padStart(2, '0')}-${name.replace(/[^a-z0-9æøå]+/gi, '-')}.png`, shots).pathname }).catch(() => {});
+  }
+}
+const see = (text) => page.getByText(text, { exact: false }).first().waitFor({ timeout: 10000 });
+const go = async (path) => {
+  // Skift side inde i appen (som et tryk), ikke en ny indlæsning
+  await page.evaluate((p) => {
+    window.history.pushState({}, '', p);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+  await page.waitForTimeout(1500);
+};
+const tab = (name) => page.getByRole('button', { name, exact: true }).or(page.getByRole('tab', { name, exact: true })).first();
+
+await check('Log ind', async () => {
+  await page.goto(U + '/log-ind');
+  await page.getByLabel('E-mail', { exact: true }).fill(creds.email, { timeout: 20000 });
+  await page.getByLabel('Adgangskode', { exact: true }).fill(creds.password);
+  await page.getByRole('button', { name: 'Log ind' }).click();
+  // Ny bruger: spring velkomsten over
+  for (let i = 0; i < 6; i++) {
+    await page.waitForTimeout(1500);
+    const skip = page.getByText(/^(Spring over|Videre|Kom i gang|Fortsæt)$/).first();
+    if (!(await skip.count())) break;
+    await skip.click();
+  }
+  await see('Hej fra Bo');
+});
+await check('Hjem: Interesser', async () => {
+  await page.getByRole('tab', { name: 'Interesser' }).first().click();
+  await page.waitForTimeout(1000);
+  await page.getByRole('tab', { name: 'Brugere' }).first().click();
+});
+await check('Kommentarer på et opslag', async () => {
+  await go(`/opslag/${creds.postId}?kommentarer=1`);
+  await see('Fedt!');
+});
+await check('Mere-menuen', async () => {
+  await go('/');
+  await tab('Mere').click();
+  await see('Begivenheder');
+});
+await check('Menuen lukker ved fanetryk', async () => {
+  await tab('Offentlig debat').click();
+  await see('Skal vi have flere cykelstier?');
+  if (await page.getByLabel('Luk Mere').count()) throw new Error('menuen er stadig åben');
+});
+await check('Filter i debatten', async () => {
+  await page.getByRole('button', { name: /Filtrér debatten/ }).click();
+  await see('Vis opslag om');
+  await page.keyboard.press('Escape');
+  await go('/debat');
+});
+await check('Flicks', async () => {
+  await go('/flicks');
+});
+await check('Profil', async () => {
+  await go('/profil');
+  await see('Test Testesen');
+});
+await check('Følgere', async () => {
+  await go('/forbindelser');
+  await see('Bo Bruger');
+});
+await check('Opret opslag', async () => {
+  await go('/opret');
+  await see('Nyt opslag');
+});
+await check('Nyt moment', async () => {
+  await go('/ny-moment');
+  await see('Nyt moment');
+});
+await check('Del som moment (editor)', async () => {
+  await go(`/ny-moment?opslag=${creds.postId}`);
+  await see('Del moment');
+});
+await check('Beskeder', async () => {
+  await go('/beskeder');
+  await see('Bo Bruger');
+});
+await check('Samtale', async () => {
+  await go(`/samtale/${creds.conversationId}`);
+  await see('Hej Test!');
+});
+await check('Notifikationer', async () => {
+  await go('/notifikationer');
+  await see('Notifikationer');
+});
+await check('Søg', async () => {
+  await go('/soeg');
+  await page.locator('input').first().fill('Bo');
+  await see('Bo Bruger');
+});
+await check('Torvet', async () => {
+  await go('/torvet');
+  await see('Torvet');
+});
+await check('Indstillinger', async () => {
+  await go('/indstillinger');
+  await see('Notifikationer');
+});
+await check('Skift til siden (menuen)', async () => {
+  await go('/');
+  await tab('Mere').click();
+  await page.getByRole('radio', { name: /Testsiden/ }).click();
+  await page.waitForTimeout(800);
+  await see('Se sidens profil');
+  await page.keyboard.press('Escape');
+});
+await check('Hjem som side', async () => {
+  await go('/profil');
+  await go('/');
+  await see('Første opslag fra siden');
+});
+await check('Profil som side', async () => {
+  await go('/profil');
+  await see('Testsiden');
+  await see('Rediger side');
+});
+await check('Debat som side', async () => {
+  await go('/debat');
+  await see('Debatten er for personer');
+});
+await check('Indstillinger som side', async () => {
+  await go('/indstillinger');
+  await see('Roller og adgang');
+});
+await check('Skift tilbage til personlig profil', async () => {
+  await go('/debat');
+  await page.getByRole('button', { name: /Skift til Test/ }).click();
+  await see('Skal vi have flere cykelstier?');
+});
+
+await browser.close();
+if (failures.length) {
+  console.log(`\n${failures.length} af ${step} trin fejlede:\n- ${failures.join('\n- ')}`);
+  process.exit(1);
+}
+console.log(`\nAlle ${step} trin bestået`);

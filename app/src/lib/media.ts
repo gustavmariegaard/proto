@@ -104,7 +104,8 @@ export async function pickImage(square = false) {
 
 /**
  * Gør billedet mindre før upload: længste side højst maxSide px, JPEG i kvalitet 0,75.
- * Et telefonbillede går fra ca. 1–3 MB til ca. 150–250 KB, så den gratis plan rækker længere.
+ * Fjerner EXIF (fx GPS) og vender billedet rigtigt. iPhone-billeder (HEIC) bliver til JPEG.
+ * Et telefonbillede går fra ca. 1–3 MB til ca. 150–350 KB, så den gratis plan rækker længere.
  */
 export async function shrinkImage(uri: string, maxSide = 1080) {
   const original = await ImageManipulator.manipulate(uri).renderAsync();
@@ -119,7 +120,8 @@ export async function shrinkImage(uri: string, maxSide = 1080) {
 
 /** Upload til brugerens egen mappe: media/<bruger-id>/<navn>.jpg. avatar = mindre billede. Returnerer stien. */
 export async function uploadImage(userId: string, uri: string, _mime = 'image/jpeg', kind: 'opslag' | 'avatar' = 'opslag') {
-  const small = await shrinkImage(uri, kind === 'avatar' ? 400 : 1080);
+  // Opslag, moments og annoncer: skarpt nok til fuld skærm på en telefon. Profilbilleder: små.
+  const small = await shrinkImage(uri, kind === 'avatar' ? 512 : 1600);
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
   const body = await (await fetch(small)).arrayBuffer();
   const { error } = await supabase.storage.from('media').upload(path, body, { contentType: 'image/jpeg', upsert: false });
@@ -127,11 +129,64 @@ export async function uploadImage(userId: string, uri: string, _mime = 'image/jp
   return path;
 }
 
-/** Upload af video (flicks og moments). Telefonen komprimerer selv videoen ved valg. Returnerer stien. */
-export async function uploadVideo(userId: string, uri: string, mime = 'video/mp4') {
+/**
+ * Gør en video mindre i browseren før upload: højst 1280 px på den lange led, ca. 2,5 Mbit/s,
+ * H.264/AAC i MP4, højst 60 sek. Bruger browserens egen video-koder (WebCodecs) via mediabunny,
+ * som først hentes, når der faktisk skal komprimeres. Kan browseren det ikke, eller er videoen
+ * allerede lille, bruges originalen, så man aldrig bliver forhindret i at dele.
+ */
+export async function compressVideoWeb(blob: Blob, onProgress?: (p: number) => void): Promise<{ blob: Blob; mime: string } | null> {
+  if (!isWeb || typeof VideoEncoder === 'undefined') return null;
+  try {
+    const mb = await import('mediabunny');
+    const input = new mb.Input({ source: new mb.BlobSource(blob), formats: mb.ALL_FORMATS });
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) return null;
+    const w = track.displayWidth;
+    const h = track.displayHeight;
+    const duration = await input.computeDuration();
+    // Allerede lille og kort: ingen grund til at bruge tid på at komprimere
+    if (Math.max(w, h) <= 1280 && blob.size < 4 * 1024 * 1024 && duration <= 60) return null;
+    if (!(await mb.canEncodeVideo('avc'))) return null;
+    const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() });
+    const resize = Math.max(w, h) > 1280 ? (w >= h ? { width: 1280 } : { height: 1280 }) : {};
+    const conversion = await mb.Conversion.init({
+      input,
+      output,
+      video: { ...resize, codec: 'avc', bitrate: 2_500_000 },
+      // Kan browseren kode AAC, gøres lyden mindre; ellers kopieres lyden uændret
+      audio: (await mb.canEncodeAudio('aac')) ? { codec: 'aac', bitrate: 128_000 } : undefined,
+      trim: duration > 60 ? { start: 0, end: 60 } : undefined,
+    });
+    // Ville et spor (fx lyden) blive smidt væk, bruges originalen i stedet
+    if (!conversion.isValid || conversion.discardedTracks.length > 0) return null;
+    if (onProgress) conversion.onProgress = onProgress;
+    await conversion.execute();
+    const buf = (output.target as InstanceType<typeof mb.BufferTarget>).buffer;
+    if (!buf || buf.byteLength >= blob.size) return null; // blev ikke mindre: brug originalen
+    return { blob: new Blob([buf], { type: 'video/mp4' }), mime: 'video/mp4' };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Upload af video (flicks og moments). Returnerer stien.
+ * Telefon: videoen er allerede komprimeret af telefonen ved valg (mellem kvalitet).
+ * Web: komprimeres her først (onProgress 0–1, så skærmen kan vise "Komprimerer video …").
+ */
+export async function uploadVideo(userId: string, uri: string, mime = 'video/mp4', onProgress?: (p: number) => void) {
+  let blob: Blob | null = isWeb ? await (await fetch(uri)).blob() : null;
+  if (blob) {
+    const small = await compressVideoWeb(blob, onProgress);
+    if (small) {
+      blob = small.blob;
+      mime = small.mime;
+    }
+  }
   const ext = mime.includes('quicktime') ? 'mov' : mime.includes('webm') ? 'webm' : 'mp4';
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const body = await (await fetch(uri)).arrayBuffer();
+  const body = blob ? await blob.arrayBuffer() : await (await fetch(uri)).arrayBuffer();
   const { error } = await supabase.storage.from('media').upload(path, body, { contentType: mime, upsert: false });
   if (error) throw error;
   return path;
@@ -143,7 +198,9 @@ export async function pickMedia(allowVideo = true) {
     mediaTypes: allowVideo ? ['images', 'videos'] : ['images'],
     quality: 0.8,
     videoMaxDuration: 60,
+    // Telefonen komprimerer selv videoen (iPhone: mellem kvalitet / 1080p-eksport)
     videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+    videoExportPreset: ImagePicker.VideoExportPreset.H264_1920x1080,
   });
   if (res.canceled || !res.assets?.[0]) return null;
   return res.assets[0];

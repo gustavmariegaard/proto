@@ -28,6 +28,8 @@ export default function NewFlick() {
   const [tags, setTags] = useState<string[]>([]);
   const [tagError, setTagError] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Komprimering af videoen i browseren (0–1), vises på knappen
+  const [packing, setPacking] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [focus, setFocus] = useState(false);
   const [cursor, setCursor] = useState(0);
@@ -68,12 +70,14 @@ export default function NewFlick() {
     setBusy(true);
     setError('');
     try {
-      const path = await uploadVideo(me.id, captured.uri, captured.mime);
+      const path = await uploadVideo(me.id, captured.uri, captured.mime, (p) => setPacking(p));
+      setPacking(null);
       const { error } = await supabase.from('posts').insert({ author_id: me.id, kind: 'flick', media_type: 'video', image_paths: [path], text: text.trim(), tags });
       if (error) throw error;
       router.replace('/flicks');
     } catch {
       setError('Flicken kunne ikke deles. Prøv igen.');
+      setPacking(null);
       setBusy(false);
     }
   };
@@ -95,6 +99,11 @@ export default function NewFlick() {
             {!!error && (
               <T v="bodyS" c={color.danger} accessibilityLiveRegion="polite">
                 {error}
+              </T>
+            )}
+            {packing !== null && (
+              <T v="caption" c={color.textSecondary} style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
+                Komprimerer video … {Math.round(packing * 100)} %
               </T>
             )}
             <CreateButton loading={busy} disabled={tags.length === 0} onPress={share}>

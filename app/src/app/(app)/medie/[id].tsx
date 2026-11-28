@@ -9,6 +9,8 @@ import { T } from '@/components/T';
 import { MediaViewer } from '@/components/MediaViewer';
 import { getPost, normalize, setLike, setSaved } from '@/lib/posts';
 import { useMe } from '@/lib/session';
+import { useActingAs } from '@/lib/actingAs';
+import { pageLiked, setPageLike } from '@/lib/pageActions';
 import { fmtCount } from '@/lib/time';
 import type { PostCard } from '@/lib/types';
 import { TAP } from '@/theme/tokens';
@@ -23,6 +25,8 @@ import { TAP } from '@/theme/tokens';
 export default function PostMedia() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
+  const { acting } = useActingAs(me.id);
+  const asPage = acting.kind === 'side' ? acting : null;
   const [post, setPost] = useState<PostCard | null>(null);
   const [liked, setLiked] = useState(false);
   const [likes, setLikes] = useState(0);
@@ -36,10 +40,13 @@ export default function PostMedia() {
       setPost(n);
       setLiked(n.liked);
       setLikes(n.likes);
+      // Som side: hjertet er sidens eget
+      if (asPage) pageLiked(n.id, asPage.id).then(setLiked);
       setSavedState(n.saved);
       setComments(n.comments);
     });
-  }, [id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, asPage?.id]);
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const paths = post?.image_paths ?? [];
@@ -86,7 +93,8 @@ export default function PostMedia() {
                     onPress={() => {
                       setLiked(!liked);
                       setLikes((n) => n + (liked ? -1 : 1));
-                      setLike(post.id, me.id, !liked);
+                      if (asPage) setPageLike(post.id, asPage.id, me.id, !liked);
+                      else setLike(post.id, me.id, !liked);
                     }}
                   />
                 )}
