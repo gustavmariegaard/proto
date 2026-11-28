@@ -109,6 +109,11 @@ export default function Conversation() {
       .limit(300)
       .then(({ data }) => setMessages(((data ?? []) as Msg[]).reverse()));
 
+    // Er samtalen allerede åben et andet sted (fx under et opkald), overtager denne kanalen
+    supabase
+      .getChannels()
+      .filter((c) => c.topic === `realtime:conv-${id}`)
+      .forEach((c) => supabase.removeChannel(c));
     const ch = supabase
       .channel(`conv-${id}`, { config: { broadcast: { self: false } } })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${id}` }, (p) => {

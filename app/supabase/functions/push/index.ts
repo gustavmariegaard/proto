@@ -211,10 +211,10 @@ Deno.serve(async (req) => {
     const web = await sendWeb(
       cfg,
       ok,
-      { title: caller?.name ?? 'Opkald', body: r.video ? 'Videoopkald … tryk for at svare' : 'Ringer til dig … tryk for at svare', url: `/samtale/${r.conversation_id}`, tag: `ring-${r.caller}`, hiddenOnly: true },
+      { title: caller?.name ?? 'Opkald', body: r.video ? 'Videoopkald … tryk for at svare' : 'Ringer til dig … tryk for at svare', url: r.conversation_id ? `/samtale/${r.conversation_id}` : '/', tag: `ring-${r.caller}`, hiddenOnly: true },
       30,
     );
-    const expo = await sendExpo(ok, { title: caller?.name ?? 'Opkald', body: r.video ? 'Videoopkald' : 'Ringer til dig', url: `/samtale/${r.conversation_id}` });
+    const expo = await sendExpo(ok, { title: caller?.name ?? 'Opkald', body: r.video ? 'Videoopkald' : 'Ringer til dig', url: r.conversation_id ? `/samtale/${r.conversation_id}` : '/' });
     return json({ web, expo });
   } else if (p.table === 'messages') {
     const m = p.record;

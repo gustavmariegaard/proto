@@ -3,26 +3,34 @@ import { LightEdges } from './LightEdges';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { SvgXml } from 'react-native-svg';
 import {
   acceptCall,
+  addToCall,
+  chatWithPeer,
   declineCall,
   dismissCall,
   endText,
-  flipCamera,
   fmtDuration,
   hangUp,
   listenForCalls,
+  MAX_IN_CALL,
   registerRemoteEl,
   setMinimized,
   toggleCamera,
-  toggleHold,
-  toggleMute,
   toggleSpeaker,
   useCall,
   type CallState,
+  type Participant,
+  type Peer,
 } from '@/lib/calls';
+import { supabase } from '@/lib/supabase';
+import { CheckBox } from './CheckBox';
+import { Choice, parts } from './CreateParts';
+import { Sheet } from './Sheet';
+import { TextField } from './TextField';
+import { Button } from './Button';
 import { useMe } from '@/lib/session';
 import { color, font } from '@/theme/tokens';
 import { Avatar } from './Avatar';
@@ -61,8 +69,10 @@ function Incoming({ call }: { call: CallState }) {
           <T v="headingS" c={color.white} numberOfLines={1}>
             {call.peer.name}
           </T>
-          <T v="caption" c="rgba(255,255,255,0.7)" numberOfLines={1}>
-            {call.video ? 'Videoopkald' : 'Opkald'} på ciircle
+          <T v="caption" c="rgba(255,255,255,0.7)" numberOfLines={2}>
+            {call.with.length
+              ? `Tilføjer dig til et opkald med ${names(call.with)}`
+              : `${call.video ? 'Videoopkald' : 'Opkald'} på ciircle`}
           </T>
         </View>
         <RoundButton icon="close" label="Afvis" tone="danger" size={48} onPress={declineCall} />
@@ -115,94 +125,114 @@ function useElapsed(call: CallState) {
   return fmtDuration(Math.max(0, Math.round((now - (call.startedAt ?? now)) / 1000)));
 }
 
+const first = (p: Peer) => p.name.split(' ')[0] || p.name;
+const names = (list: Peer[]) => (list.length <= 2 ? list.map(first).join(' og ') : `${list.slice(0, -1).map(first).join(', ')} og ${first(list[list.length - 1])}`);
+
 function statusText(call: CallState, elapsed: string) {
   if (call.status === 'ended') return endText(call.endReason);
   if (call.status === 'calling') return 'Ringer…';
   if (call.status === 'connecting') return 'Forbinder…';
-  if (call.held) return `På hold · ${elapsed}`;
-  return elapsed;
+  const inCall = call.participants.filter((p) => p.state === 'connected').length + 1;
+  return inCall > 2 ? `${inCall} i opkaldet · ${elapsed}` : elapsed;
+}
+
+/** De andres lyd (ét usynligt element pr. deltager). Spiller videre, når opkaldet er lille. */
+function Audio({ list }: { list: Participant[] }) {
+  return (
+    <>
+      {list.map((p) => (
+        <MediaEl key={p.peer.id} stream={p.stream} remote style={s.hidden} />
+      ))}
+    </>
+  );
 }
 
 function CallScreen({ call }: { call: CallState }) {
   const insets = useSafeAreaInsets();
   const elapsed = useElapsed(call);
+  const [adding, setAdding] = useState(false);
+  const path = usePathname();
   const ended = call.status === 'ended';
   const active = call.status === 'active';
-  const first = call.peer.name.split(' ')[0] || call.peer.name;
-  const showRemoteVideo = active && call.remoteVideo && !call.remoteCameraOff && !call.remoteHeld;
+  const others = call.participants;
+  const group = others.length > 1;
+  const solo = !group ? others[0] : undefined;
+  const soloVideo = !!solo && solo.state === 'connected' && solo.video && !solo.cameraOff;
   const status = statusText(call, elapsed);
   const hasVideo = call.video && !!call.local?.getVideoTracks().length;
+  const notes = [call.poor && 'Dårlig forbindelse', call.hint].filter(Boolean) as string[];
+  // Den, man taler med (kan være en anden end den, man ringede til, hvis nogen er gået)
+  const main = solo?.peer ?? call.peer;
+  const title = group ? names(others.map((p) => p.peer)) : main.name;
 
-  // Små beskeder om tilstanden (den andens lyd/hold, din hold, forbindelsen)
-  const notes = [
-    call.remoteHeld && `${first} har sat opkaldet på hold`,
-    !call.remoteHeld && call.remoteMuted && `${first} har slået lyden fra`,
-    call.held && 'Du har sat opkaldet på hold',
-    call.poor && 'Dårlig forbindelse',
-  ].filter(Boolean) as string[];
-  const allNotes = [...notes, ...(call.hint ? [call.hint] : [])];
-
-  const openChat = () => {
+  // Gør lille og gå til chatten med personen (opkaldet fortsætter)
+  const minimize = async () => {
     setMinimized(true);
-    router.push(`/samtale/${call.conversationId}`);
+    const id = await chatWithPeer();
+    // Står du allerede i chatten, bliver du der
+    if (id && path !== `/samtale/${id}`) router.navigate(`/samtale/${id}`);
   };
 
   return (
-    <View style={s.screen} accessibilityViewIsModal accessibilityLabel={`Opkald med ${call.peer.name}`}>
+    <View style={s.screen} accessibilityViewIsModal accessibilityLabel={`Opkald med ${title}`}>
       <Backdrop />
-      {/* Lyd fra den anden (og video i fuld skærm) */}
-      <MediaEl stream={call.remote} remote style={showRemoteVideo ? s.remoteVideo : s.hidden} />
-      {showRemoteVideo && <Shade />}
+      <Audio list={others} />
+      {soloVideo && <MediaEl stream={solo!.stream} muted style={s.remoteVideo} />}
+      {soloVideo && <Shade />}
 
-      {/* Øverst: gør lille, og (ved video) navn og tid */}
       <LightEdges />
-      <View style={[s.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
-        {!ended && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Gør opkaldet lille" onPress={() => setMinimized(true)} hitSlop={8} style={({ pressed }) => [s.topBtn, pressed && { opacity: 0.7 }]}>
-            <Icon name="chevron-down" size={22} color={color.white} stroke={2.5} />
-          </Pressable>
-        )}
-        {showRemoteVideo && (
-          <View style={{ flex: 1, minWidth: 0 }} pointerEvents="none">
+      {soloVideo && (
+        <View style={[s.top, { paddingTop: insets.top + 12 }]} pointerEvents="none">
+          <View style={{ flex: 1, minWidth: 0 }}>
             <T v="headingS" c={color.white} style={s.shadow} numberOfLines={1}>
-              {call.peer.name}
+              {title}
             </T>
             <T v="caption" c="rgba(255,255,255,0.85)" style={[s.shadow, { fontVariant: ['tabular-nums'] }]}>
               {status}
             </T>
           </View>
-        )}
-      </View>
+        </View>
+      )}
 
-      {!showRemoteVideo && (
+      {/* Én anden: stort billede i midten. Flere: et gitter med hver deltager. */}
+      {!soloVideo && !group && (
         <View style={[s.center, { paddingTop: insets.top + 56 }]} pointerEvents="none">
           <Pulse size={128} on={call.status === 'calling' || call.status === 'connecting'}>
-            <View style={call.remoteHeld || call.held ? { opacity: 0.55 } : undefined}>
-              <Avatar name={call.peer.name} path={call.peer.avatar_path} size={128} />
-            </View>
+            <Avatar name={main.name} path={main.avatar_path} size={128} />
           </Pulse>
           <T style={s.name} numberOfLines={1}>
-            {call.peer.name}
+            {title}
           </T>
           <T v="body" c="rgba(255,255,255,0.75)" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="polite">
             {status}
           </T>
-          <Notes list={allNotes} />
+          <Notes list={notes} />
         </View>
       )}
-
-      {/* Ved video: beskederne øverst under navnet */}
-      {showRemoteVideo && allNotes.length > 0 && (
-        <View style={[s.videoNotes, { top: insets.top + 60 }]} pointerEvents="none">
-          <Notes list={allNotes} />
+      {group && (
+        <View style={[s.groupWrap, { paddingTop: insets.top + 20 }]}>
+          <T v="body" c="rgba(255,255,255,0.85)" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="polite">
+            {status}
+          </T>
+          <View style={s.tiles}>
+            {others.map((p) => (
+              <Tile key={p.peer.id} p={p} />
+            ))}
+          </View>
+          <Notes list={notes} />
+        </View>
+      )}
+      {soloVideo && notes.length > 0 && (
+        <View style={[s.videoNotes, { top: insets.top + 64 }]} pointerEvents="none">
+          <Notes list={notes} />
         </View>
       )}
 
       {/* Dig selv i et lille vindue */}
       {hasVideo && call.local && !ended && (
         <View style={[s.self, { top: insets.top + 60 }]}>
-          <MediaEl stream={call.local} muted mirror={call.facing === 'user'} style={StyleSheet.absoluteFill} />
-          {(call.cameraOff || call.held) && (
+          <MediaEl stream={call.local} muted mirror style={StyleSheet.absoluteFill} />
+          {call.cameraOff && (
             <View style={[StyleSheet.absoluteFill, s.selfOff]}>
               <Glyph name="video-off" size={22} color="rgba(255,255,255,0.7)" />
             </View>
@@ -215,30 +245,134 @@ function CallScreen({ call }: { call: CallState }) {
           <CallButton glyph="close" caption="Luk" label="Luk" onPress={dismissCall} />
         ) : (
           <>
-            {/* Som på en telefon: seks knapper i to rækker og "Læg på" nederst */}
-            <View style={s.grid}>
-              <CallButton glyph={call.muted ? 'mic-off' : 'mic'} caption="Lydløs" label={call.muted ? 'Slå lyden til' : 'Slå lyden fra'} on={call.muted} onPress={toggleMute} />
-              <CallButton glyph="speaker" caption="Højttaler" label={call.speaker ? 'Slå højttaler fra' : 'Slå højttaler til'} on={call.speaker} onPress={toggleSpeaker} />
+            {/* Kun det nødvendige: tilføj, gør lille, video (når opkaldet er i gang), højttaler og læg på */}
+            <View style={s.row}>
+              <CallButton glyph="add" caption="Tilføj" label="Tilføj personer til opkaldet" disabled={others.length >= MAX_IN_CALL - 1} onPress={() => setAdding(true)} />
+              <CallButton glyph="minimize" caption="Minimér" label="Gør opkaldet lille og gå til chatten" onPress={minimize} />
               <CallButton
                 glyph={hasVideo && !call.cameraOff ? 'video' : 'video-off'}
-                caption={hasVideo ? 'Kamera' : 'Video'}
-                label={hasVideo ? (call.cameraOff ? 'Tænd kamera' : 'Sluk kamera') : 'Slå video til'}
+                caption="Video"
+                label={!active ? 'Video kan slås til, når opkaldet er i gang' : hasVideo ? (call.cameraOff ? 'Tænd kamera' : 'Sluk kamera') : 'Slå video til'}
                 on={hasVideo && !call.cameraOff}
+                disabled={!active}
                 onPress={toggleCamera}
               />
-              <CallButton glyph="flip" caption="Vend" label="Vend kamera" disabled={!hasVideo || call.cameraOff} onPress={flipCamera} />
-              <CallButton glyph="pause" caption={call.held ? 'Genoptag' : 'Hold'} label={call.held ? 'Genoptag opkaldet' : 'Sæt opkaldet på hold'} on={call.held} disabled={!active} onPress={toggleHold} />
-              <CallButton glyph="chat" caption="Besked" label="Skriv i samtalen" onPress={openChat} />
+              <CallButton glyph="speaker" caption="Højttaler" label={call.speaker ? 'Slå højttaler fra' : 'Slå højttaler til'} on={call.speaker} onPress={toggleSpeaker} />
             </View>
             <CallButton glyph="hangup" caption="Læg på" label="Læg på" tone="danger" size={72} onPress={hangUp} />
           </>
+        )}
+      </View>
+      <InvitePicker open={adding} call={call} onClose={() => setAdding(false)} />
+    </View>
+  );
+}
+
+/** En deltager i et gruppeopkald: video eller profilbillede, navn og tilstand */
+function Tile({ p }: { p: Participant }) {
+  const showVideo = p.state === 'connected' && p.video && !p.cameraOff;
+  return (
+    <View style={s.tile} accessibilityLabel={`${p.peer.name}${p.state === 'ringing' ? ', ringer' : p.state === 'connecting' ? ', forbinder' : ''}`}>
+      {showVideo ? (
+        <MediaEl stream={p.stream} muted style={StyleSheet.absoluteFill} />
+      ) : (
+        <View style={s.tileCenter}>
+          <View style={p.state !== 'connected' ? { opacity: 0.55 } : undefined}>
+            <Avatar name={p.peer.name} path={p.peer.avatar_path} size={72} />
+          </View>
+        </View>
+      )}
+      <View style={s.tileName}>
+        <T v="captionStrong" c={color.white} numberOfLines={1} style={{ flexShrink: 1 }}>
+          {first(p.peer)}
+        </T>
+        {p.state !== 'connected' && (
+          <T v="caption" c="rgba(255,255,255,0.7)">
+            {p.state === 'ringing' ? 'Ringer…' : 'Forbinder…'}
+          </T>
         )}
       </View>
     </View>
   );
 }
 
-/** Små beskeder om opkaldet (den andens lyd og hold, din hold, forbindelsen) */
+/** Tilføj personer: dem du følger og skriver med. Vælg en eller flere. */
+function InvitePicker({ open, call, onClose }: { open: boolean; call: CallState; onClose: () => void }) {
+  const me = useMe();
+  const insets = useSafeAreaInsets();
+  const [people, setPeople] = useState<Peer[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [q, setQ] = useState('');
+  const room = MAX_IN_CALL - 1 - call.participants.length;
+
+  useEffect(() => {
+    if (!open) return;
+    setPicked([]);
+    setQ('');
+    (async () => {
+      const [{ data: f }, { data: convs }] = await Promise.all([
+        supabase.from('follows').select('p:profiles!follows_followee_id_fkey(id, name, username, avatar_path)').eq('follower_id', me.id).eq('status', 'accepted').limit(100),
+        supabase.from('conversation_members').select('conversation_id').eq('user_id', me.id),
+      ]);
+      const ids = (convs ?? []).map((c) => c.conversation_id as string);
+      const { data: mates } = ids.length
+        ? await supabase.from('conversation_members').select('p:profiles(id, name, username, avatar_path)').in('conversation_id', ids).neq('user_id', me.id).limit(200)
+        : { data: [] };
+      const all = [...((f ?? []) as any[]), ...((mates ?? []) as any[])].map((r) => r.p).filter(Boolean) as Peer[];
+      const seen = new Set<string>();
+      setPeople(all.filter((p) => !seen.has(p.id) && seen.add(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'da')));
+    })();
+  }, [open, me.id]);
+
+  const inCall = new Set(call.participants.map((p) => p.peer.id));
+  const term = q.trim().toLowerCase().replace(/^@/, '');
+  const list = people.filter((p) => !inCall.has(p.id) && (!term || p.name.toLowerCase().includes(term) || p.username.toLowerCase().includes(term)));
+  const toggle = (id: string) => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : l.length < room ? [...l, id] : l));
+  const add = () => {
+    addToCall(people.filter((p) => picked.includes(p.id)));
+    onClose();
+  };
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Tilføj til opkaldet" dim initialSize="full">
+      <View style={[s.pick, { paddingBottom: 16 + insets.bottom }]}>
+        <TextField label="Søg efter navn" showLabel={false} autoCapitalize="none" autoCorrect={false} value={q} onChangeText={setQ} />
+        <T v="caption" c={color.textSecondary}>
+          {room > 0 ? `Du kan tilføje ${room} ${room === 1 ? 'person' : 'personer'} mere (højst ${MAX_IN_CALL} i et opkald).` : 'Opkaldet er fuldt.'}
+        </T>
+        <View style={parts.choiceList}>
+          {list.map((p) => {
+            const on = picked.includes(p.id);
+            return (
+              <Choice key={p.id} on={on} label={p.name} onPress={() => toggle(p.id)}>
+                <Avatar name={p.name} path={p.avatar_path} />
+                <View style={parts.choiceText}>
+                  <T v="label" numberOfLines={1}>
+                    {p.name}
+                  </T>
+                  <T v="caption" c={color.textSecondary} numberOfLines={1}>
+                    @{p.username}
+                  </T>
+                </View>
+                <CheckBox on={on} />
+              </Choice>
+            );
+          })}
+          {list.length === 0 && (
+            <T v="bodyS" c={color.textSecondary}>
+              {term ? `Ingen hedder “${q.trim()}”.` : 'Her vises dem, du følger og skriver med.'}
+            </T>
+          )}
+        </View>
+        <Button block disabled={!picked.length} onPress={add}>
+          {picked.length > 1 ? `Tilføj ${picked.length} til opkaldet` : 'Tilføj til opkaldet'}
+        </Button>
+      </View>
+    </Sheet>
+  );
+}
+
+/** Små beskeder om opkaldet (forbindelsen, hjælpetekster) */
 function Notes({ list }: { list: string[] }) {
   if (!list.length) return null;
   return (
@@ -258,20 +392,21 @@ function Notes({ list }: { list: string[] }) {
 function MiniCall({ call }: { call: CallState }) {
   const insets = useSafeAreaInsets();
   const elapsed = useElapsed(call);
+  const group = call.participants.length > 1;
+  const main = call.participants[0]?.peer ?? call.peer;
+  const label = group ? `${call.participants.length + 1} i opkaldet` : first(main);
   return (
     <View style={[s.miniWrap, { bottom: insets.bottom + 100 }]} pointerEvents="box-none">
-      {/* Lyden spiller videre, selv om opkaldet er lille */}
-      <MediaEl stream={call.remote} remote style={s.hidden} />
+      <Audio list={call.participants} />
       <Pressable accessibilityRole="button" accessibilityLabel={`Opkald med ${call.peer.name}, ${statusText(call, elapsed)}. Åbn opkaldet`} onPress={() => setMinimized(false)} style={({ pressed }) => [s.mini, pressed && { transform: [{ scale: 0.97 }] }]}>
         <View style={s.miniDot} />
-        <Avatar name={call.peer.name} path={call.peer.avatar_path} size={26} />
+        <Avatar name={main.name} path={main.avatar_path} size={26} />
         <T v="label" c={color.white} numberOfLines={1} style={{ flexShrink: 1 }}>
-          {call.peer.name.split(' ')[0]}
+          {label}
         </T>
         <T v="label" c={color.accent} style={{ fontVariant: ['tabular-nums'] }}>
-          {statusText(call, elapsed)}
+          {call.status === 'active' ? elapsed : statusText(call, elapsed)}
         </T>
-        {call.muted && <Glyph name="mic-off" size={16} color="rgba(255,255,255,0.8)" />}
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Læg på" onPress={hangUp} hitSlop={6} style={({ pressed }) => [s.miniEnd, pressed && { opacity: 0.8 }]}>
         <Glyph name="hangup" size={18} color={color.white} />
@@ -325,8 +460,9 @@ function MediaEl({ stream, muted, mirror, remote, style }: { stream: MediaStream
   // Den andens lyd: højttaler og hold styres på dette element
   useEffect(() => {
     if (!remote) return;
-    registerRemoteEl(ref.current);
-    return () => registerRemoteEl(null);
+    const el = ref.current;
+    registerRemoteEl(el, true);
+    return () => registerRemoteEl(el, false);
   }, [remote]);
   if (Platform.OS !== 'web') return null;
   const flat = StyleSheet.flatten(style) as Record<string, unknown>;
@@ -384,17 +520,14 @@ function RoundButton({
 
 /* ---------- Knapper og ikoner til opkaldet ---------- */
 
-type GlyphName = 'mic' | 'mic-off' | 'speaker' | 'video' | 'video-off' | 'flip' | 'pause' | 'chat' | 'hangup' | 'close';
+type GlyphName = 'speaker' | 'video' | 'video-off' | 'hangup' | 'close' | 'add' | 'minimize';
 
 const G = 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"';
 const glyphs: Partial<Record<GlyphName, string>> = {
-  'mic-off': `<path d="M9 9V6a3 3 0 0 1 5.6-1.5M15 10.5V12a3 3 0 0 1-4.7 2.5M19 11a7 7 0 0 1-1 3.6M5 11a7 7 0 0 0 11.2 5.6M12 18v3M4 4l16 16" ${G}/>`,
   speaker: `<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" ${G}/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" ${G}/>`,
   'video-off': `<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H13a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 13 18H4.5A1.5 1.5 0 0 1 3 16.5z" ${G}/><path d="M14.5 10.5L21 7v10l-6.5-3.5M3 3l18 18" ${G}/>`,
-  flip: `<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" ${G}/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2M14.5 9.5v1.8h-1.8M9.5 16.5v-1.8h1.8" ${G}/>`,
-  pause: `<rect x="7" y="5.5" width="3.2" height="13" rx="1.2" fill="currentColor"/><rect x="13.8" y="5.5" width="3.2" height="13" rx="1.2" fill="currentColor"/>`,
 };
-const iconFor: Partial<Record<GlyphName, IconName>> = { mic: 'mic', video: 'video', chat: 'chat', close: 'close', hangup: 'phone' };
+const iconFor: Partial<Record<GlyphName, IconName>> = { video: 'video', close: 'close', hangup: 'phone', add: 'user-plus', minimize: 'chevron-down' };
 
 function Glyph({ name, size, color: c }: { name: GlyphName; size: number; color: string }) {
   const xml = glyphs[name];
@@ -473,8 +606,14 @@ const s = StyleSheet.create({
   topBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   shadeBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: 22, paddingTop: 16, paddingHorizontal: 24 },
-  grid: { width: '100%', maxWidth: 340, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 18 },
-  cbWrap: { width: '33.33%', alignItems: 'center', gap: 8 },
+  row: { width: '100%', maxWidth: 360, flexDirection: 'row', justifyContent: 'space-between' },
+  cbWrap: { width: '25%', alignItems: 'center', gap: 8 },
+  groupWrap: { flex: 1, alignItems: 'center', gap: 14, paddingHorizontal: 14 },
+  tiles: { width: '100%', maxWidth: 480, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
+  tile: { width: '47%', aspectRatio: 3 / 4, maxHeight: 240, borderRadius: 20, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.08)' },
+  tileCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  tileName: { position: 'absolute', left: 8, right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)', alignSelf: 'flex-start' },
+  pick: { gap: 12, paddingTop: 8, paddingHorizontal: 16 },
   notes: { alignItems: 'center', gap: 6, marginTop: 6 },
   videoNotes: { position: 'absolute', left: 16, right: 130, zIndex: 2, alignItems: 'flex-start' },
   note: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' },

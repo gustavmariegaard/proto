@@ -4,62 +4,60 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 
 /*
- * Opkald mellem to personer (lyd og video) direkte mellem browserne (WebRTC).
+ * Opkald (lyd og video) direkte mellem browserne (WebRTC). Op til 4 personer:
+ * hver deltager har én forbindelse til hver af de andre ("mesh").
  *
  * Signalering går over Supabase Realtime (gratis, ingen ekstra tjeneste):
- *  - kanalen "ring:<brugerId>": her ringer andre til dig (begivenheden "ring")
- *  - kanalen "call:<opkaldsId>": svar, afvis, optaget, læg på, SDP og ICE
- * Forbindelsen findes via Googles gratis STUN-server. Et TURN-relæ (til netværk,
- * der blokerer direkte forbindelser) kan slås til med EXPO_PUBLIC_TURN_URL/_USER/_PASS.
+ *  - kanalen "ring:<brugerId>": her ringer andre til dig (og tilføjer dig til et opkald)
+ *  - kanalen "call:<opkaldsId>": join, afvis, optaget, forlad, SDP og ICE (adresseret med from/to)
+ * Forbindelsen findes via Googles gratis STUN-server. Et TURN-relæ kan slås til med
+ * EXPO_PUBLIC_TURN_URL/_USER/_PASS.
  *
- * Kun den, der ringer, logger opkaldet i samtalen bagefter (så det ikke står to gange).
+ * Kun den, der startede opkaldet, logger det i 1:1-samtalen bagefter.
  */
 
 export type Peer = { id: string; name: string; username: string; avatar_path: string | null };
 export type CallStatus = 'ringing-in' | 'calling' | 'connecting' | 'active' | 'ended';
 export type EndReason = 'hangup' | 'declined' | 'busy' | 'no-answer' | 'remote-hangup' | 'failed' | 'denied' | 'cancelled' | 'unsupported';
 
+/** En af de andre i opkaldet */
+export type Participant = {
+  peer: Peer;
+  /** ringing = ringet op/tilføjet, venter på svar. connecting = har sagt ja. connected = lyd kører */
+  state: 'ringing' | 'connecting' | 'connected';
+  stream: MediaStream | null;
+  video: boolean;
+  cameraOff: boolean;
+};
+
 export type CallState = {
   id: string;
   role: 'caller' | 'callee';
+  /** Den, du ringede til / som ringede (eller tilføjede dig) */
   peer: Peer;
-  conversationId: string;
+  /** 1:1-samtalen med `peer`, hvis du er med i den (bruges til log og "tilbage til chatten") */
+  conversationId: string | null;
+  /** Andre, der allerede er i opkaldet, når du bliver tilføjet ("X tilføjer dig til et opkald med Y") */
+  with: Peer[];
+  /** Din egen video */
   video: boolean;
   status: CallStatus;
   startedAt: number | null;
-  muted: boolean;
   cameraOff: boolean;
-  facing: 'user' | 'environment';
   local: MediaStream | null;
-  remote: MediaStream | null;
-  remoteVideo: boolean;
   endReason: EndReason | null;
   /** Højttaler (høj lyd) eller "ved øret" (lav lyd) */
   speaker: boolean;
-  /** Du har sat opkaldet på hold (begge veje er stille) */
-  held: boolean;
-  /** Den andens tilstand (sendes over signal-kanalen) */
-  remoteMuted: boolean;
-  remoteHeld: boolean;
-  remoteCameraOff: boolean;
+  participants: Participant[];
   /** Mange tabte pakker lige nu */
   poor: boolean;
-  /** Opkaldet er gjort lille (en pille øverst), så man kan bruge appen imens */
+  /** Opkaldet er gjort lille (en pille), så man kan bruge appen imens */
   minimized: boolean;
   /** Kort besked på skærmen, fx "Styr lyden med telefonens knapper" */
   hint: string | null;
 };
 
-const fresh = {
-  speaker: true,
-  held: false,
-  remoteMuted: false,
-  remoteHeld: false,
-  remoteCameraOff: false,
-  poor: false,
-  minimized: false,
-  hint: null,
-} as const;
+export const MAX_IN_CALL = 4;
 
 export const callsSupported = () => Platform.OS === 'web' && typeof window !== 'undefined' && !!window.RTCPeerConnection && !!navigator.mediaDevices?.getUserMedia;
 
@@ -72,10 +70,9 @@ function iceServers(): RTCIceServer[] {
   return list;
 }
 
-/* ---------- Tilstand (én samtale ad gangen) ---------- */
+/* ---------- Tilstand (ét opkald ad gangen) ---------- */
 
 let state: CallState | null = null;
-/** Læs tilstanden på ny efter en await (TypeScript tror ellers, den ikke kan have ændret sig) */
 const now = (): CallState | null => state;
 const listeners = new Set<(s: CallState | null) => void>();
 function set(next: CallState | null) {
@@ -84,6 +81,10 @@ function set(next: CallState | null) {
 }
 function patch(p: Partial<CallState>) {
   if (state) set({ ...state, ...p });
+}
+function patchPart(id: string, p: Partial<Participant>) {
+  if (!state) return;
+  patch({ participants: state.participants.map((x) => (x.peer.id === id ? { ...x, ...p } : x)) });
 }
 
 /** Opkaldet lige nu (null = intet opkald) */
@@ -100,27 +101,23 @@ export function useCall() {
 }
 
 let me: Peer | null = null;
-let pc: RTCPeerConnection | null = null;
+/** Én forbindelse pr. anden deltager */
+const pcs = new Map<string, RTCPeerConnection>();
+const pendingIce = new Map<string, RTCIceCandidateInit[]>();
 let callCh: RealtimeChannel | null = null;
 let ringCh: RealtimeChannel | null = null;
-let ringTimer: ReturnType<typeof setTimeout> | null = null;
-let ringRepeat: ReturnType<typeof setInterval> | null = null;
-let pendingIce: RTCIceCandidateInit[] = [];
+/** Ringning til dem, der endnu ikke har svaret (gentages, indtil de svarer, eller tiden løber ud) */
+const ringing = new Map<string, { repeat: ReturnType<typeof setInterval>; timeout: ReturnType<typeof setTimeout>; ch: RealtimeChannel }>();
+let incomingTimer: ReturnType<typeof setTimeout> | null = null;
 let tone: { stop: () => void } | null = null;
 let logged = false;
 
 const uuid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 function send(event: string, payload: Record<string, unknown> = {}) {
-  callCh?.send({ type: 'broadcast', event, payload: { ...payload, from: me?.id } });
+  callCh?.send({ type: 'broadcast', event, payload: { ...payload, from: me?.id, fromPeer: me } });
 }
-
-function clearTimers() {
-  if (ringTimer) clearTimeout(ringTimer);
-  if (ringRepeat) clearInterval(ringRepeat);
-  ringTimer = null;
-  ringRepeat = null;
-}
+const forMe = (payload: { to?: string }) => !payload.to || payload.to === me?.id;
 
 /* ---------- Lyde (genereret, ingen filer) ---------- */
 
@@ -176,93 +173,159 @@ function stopTone() {
   tone = null;
 }
 
-/* ---------- Medier og forbindelse ---------- */
+/* ---------- Medier og forbindelser ---------- */
 
-async function getMedia(video: boolean, facing: 'user' | 'environment' = 'user') {
+async function getMedia(video: boolean) {
   return navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true },
-    video: video ? { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+    video: video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
   });
 }
 
-function makePeer(local: MediaStream) {
+const othersConnected = () => !!state?.participants.some((p) => p.state === 'connected');
+
+function makePeer(other: Peer) {
+  const old = pcs.get(other.id);
+  if (old) return old;
   const conn = new RTCPeerConnection({ iceServers: iceServers() });
-  local.getTracks().forEach((t) => conn.addTrack(t, local));
+  state?.local?.getTracks().forEach((t) => conn.addTrack(t, state!.local!));
   conn.onicecandidate = (e) => {
-    if (e.candidate) send('ice', { candidate: e.candidate.toJSON() });
+    if (e.candidate) send('ice', { to: other.id, candidate: e.candidate.toJSON() });
   };
   conn.ontrack = (e) => {
     const stream = e.streams[0] ?? new MediaStream([e.track]);
-    patch({ remote: stream, remoteVideo: stream.getVideoTracks().length > 0 });
-    stream.onaddtrack = () => patch({ remoteVideo: stream.getVideoTracks().length > 0 });
+    patchPart(other.id, { stream, video: stream.getVideoTracks().length > 0 });
+    stream.onaddtrack = () => patchPart(other.id, { video: stream.getVideoTracks().length > 0 });
   };
   conn.onconnectionstatechange = () => {
     if (!state) return;
-    if (conn.connectionState === 'connected' && state.status !== 'active') {
-      patch({ status: 'active', startedAt: Date.now() });
+    if (conn.connectionState === 'connected') {
+      patchPart(other.id, { state: 'connected' });
+      if (state.status !== 'active') {
+        stopTone();
+        patch({ status: 'active', startedAt: state.startedAt ?? Date.now() });
+      }
       sendState();
-      watchQuality(conn);
+      watchQuality();
     }
-    if (conn.connectionState === 'failed') finish('failed');
+    if (conn.connectionState === 'failed' || conn.connectionState === 'closed') removeParticipant(other.id, 'failed');
   };
+  pcs.set(other.id, conn);
   return conn;
 }
 
-async function addIce(c: RTCIceCandidateInit) {
-  if (!pc || !pc.remoteDescription) {
-    pendingIce.push(c);
+async function addIce(from: string, c: RTCIceCandidateInit) {
+  const conn = pcs.get(from);
+  if (!conn || !conn.remoteDescription) {
+    pendingIce.set(from, [...(pendingIce.get(from) ?? []), c]);
     return;
   }
   try {
-    await pc.addIceCandidate(c);
+    await conn.addIceCandidate(c);
   } catch {}
 }
-async function flushIce() {
-  const list = pendingIce;
-  pendingIce = [];
-  for (const c of list) await addIce(c);
+async function flushIce(from: string) {
+  const list = pendingIce.get(from) ?? [];
+  pendingIce.delete(from);
+  for (const c of list) await addIce(from, c);
+}
+
+function addParticipant(peer: Peer, st: Participant['state']) {
+  if (!state || peer.id === me?.id) return;
+  if (state.participants.some((p) => p.peer.id === peer.id)) {
+    const cur = state.participants.find((p) => p.peer.id === peer.id)!;
+    if (cur.state === 'ringing' && st !== 'ringing') patchPart(peer.id, { state: st });
+    return;
+  }
+  patch({ participants: [...state.participants, { peer, state: st, stream: null, video: false, cameraOff: false }] });
+}
+
+/** En anden er gået (lagt på, afvist, optaget, intet svar eller mistet forbindelsen) */
+function removeParticipant(id: string, why: EndReason) {
+  stopRinging(id);
+  const conn = pcs.get(id);
+  pcs.delete(id);
+  pendingIce.delete(id);
+  try {
+    conn?.close();
+  } catch {}
+  if (!state || state.status === 'ended') return;
+  const was = state.participants.find((p) => p.peer.id === id);
+  const left = state.participants.filter((p) => p.peer.id !== id);
+  patch({ participants: left });
+  // Alene tilbage: opkaldet er slut for dig
+  if (left.length === 0) {
+    const reason: EndReason = state.status === 'calling' ? (why === 'remote-hangup' ? 'cancelled' : why) : 'remote-hangup';
+    finish(reason);
+  } else if (was && was.state !== 'ringing' && left.every((p) => p.state === 'ringing') && state.status === 'active') {
+    // De forbundne er gået, kun ubesvarede tilbage: vent som "Ringer…"
+    patch({ status: 'calling' });
+  }
+}
+
+async function offerTo(peer: Peer) {
+  const conn = makePeer(peer);
+  const offer = await conn.createOffer();
+  await conn.setLocalDescription(offer);
+  send('offer', { to: peer.id, sdp: offer });
 }
 
 function joinCall(id: string) {
   callCh = supabase.channel(`call:${id}`, { config: { broadcast: { self: false } } });
   callCh
-    .on('broadcast', { event: 'accept' }, async () => {
-      // Den, der ringer: modtageren har svaret → lav et tilbud
-      if (!state || state.role !== 'caller' || !pc) return;
-      clearTimers();
-      stopTone();
-      patch({ status: 'connecting' });
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      send('offer', { sdp: offer });
+    // En ny har sagt ja: alle, der allerede er med, forbinder til den nye
+    .on('broadcast', { event: 'join' }, async ({ payload }) => {
+      const p = payload.fromPeer as Peer | undefined;
+      if (!state || !p || p.id === me?.id || state.status === 'ringing-in' || state.status === 'ended') return;
+      stopRinging(p.id);
+      addParticipant(p, 'connecting');
+      if (state.status === 'calling') patch({ status: 'connecting' });
+      await offerTo(p);
     })
     .on('broadcast', { event: 'offer' }, async ({ payload }) => {
-      // Første tilbud kommer fra den, der ringer. Senere tilbud (fx når video slås til) kan komme fra begge.
-      if (!state || !pc || (state.role !== 'callee' && state.status !== 'active')) return;
-      await pc.setRemoteDescription(payload.sdp);
-      await flushIce();
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      send('answer', { sdp: answer });
+      if (!state || !forMe(payload) || state.status === 'ringing-in') return;
+      const p = payload.fromPeer as Peer;
+      addParticipant(p, 'connecting');
+      const conn = makePeer(p);
+      await conn.setRemoteDescription(payload.sdp);
+      await flushIce(p.id);
+      const answer = await conn.createAnswer();
+      await conn.setLocalDescription(answer);
+      send('answer', { to: p.id, sdp: answer });
     })
     .on('broadcast', { event: 'answer' }, async ({ payload }) => {
-      if (!pc) return;
-      await pc.setRemoteDescription(payload.sdp);
-      await flushIce();
+      if (!forMe(payload)) return;
+      const conn = pcs.get(payload.from);
+      if (!conn) return;
+      await conn.setRemoteDescription(payload.sdp);
+      await flushIce(payload.from);
     })
-    .on('broadcast', { event: 'ice' }, ({ payload }) => addIce(payload.candidate))
+    .on('broadcast', { event: 'ice' }, ({ payload }) => forMe(payload) && addIce(payload.from, payload.candidate))
     .on('broadcast', { event: 'state' }, ({ payload }) => {
       if (!state) return;
-      patch({ remoteMuted: !!payload.muted, remoteHeld: !!payload.held, remoteCameraOff: !!payload.cameraOff });
+      patchPart(payload.from, { cameraOff: !!payload.cameraOff });
     })
-    .on('broadcast', { event: 'decline' }, () => finish('declined', false))
-    .on('broadcast', { event: 'busy' }, () => finish('busy', false))
-    .on('broadcast', { event: 'hangup' }, () => finish(state?.role === 'callee' && state.status === 'ringing-in' ? 'cancelled' : 'remote-hangup', false))
-    .on('broadcast', { event: 'answered-elsewhere' }, () => finish('cancelled', false));
+    // Tilføjet af en anden deltager: vis dem som "Ringer…", indtil de svarer
+    .on('broadcast', { event: 'invited' }, ({ payload }) => {
+      if (!state || state.status === 'ringing-in') return;
+      for (const p of (payload.peers ?? []) as Peer[]) addParticipant(p, 'ringing');
+    })
+    .on('broadcast', { event: 'gone' }, ({ payload }) => onGone(payload.who, 'no-answer'))
+    .on('broadcast', { event: 'decline' }, ({ payload }) => onGone(payload.from, 'declined'))
+    .on('broadcast', { event: 'busy' }, ({ payload }) => onGone(payload.from, 'busy'))
+    .on('broadcast', { event: 'leave' }, ({ payload }) => {
+      // Ringer det hos dig, og den, der ringede, opgiver: ubesvaret
+      if (state?.status === 'ringing-in') {
+        // (i et gruppeopkald fortsætter de andre, så der ringes videre)
+        if (payload.from === state.peer.id && state.with.length === 0) finish('cancelled', true);
+        return;
+      }
+      onGone(payload.from, 'remote-hangup');
+    });
   return new Promise<void>((resolve) => {
     let done = false;
-    callCh!.subscribe((s) => {
-      if (!done && (s === 'SUBSCRIBED' || s === 'CHANNEL_ERROR' || s === 'TIMED_OUT')) {
+    callCh!.subscribe((st) => {
+      if (!done && (st === 'SUBSCRIBED' || st === 'CHANNEL_ERROR' || st === 'TIMED_OUT')) {
         done = true;
         resolve();
       }
@@ -276,75 +339,98 @@ function joinCall(id: string) {
   });
 }
 
-/* ---------- Ring op ---------- */
+function onGone(id: string, why: EndReason) {
+  if (!state || !state.participants.some((p) => p.peer.id === id)) return;
+  removeParticipant(id, why);
+}
+
+/* ---------- Ring op og tilføj ---------- */
+
+/** Ring hos en person (gentages hvert 3. sek., indtil de svarer, eller 30 sek. er gået) */
+function ringPeer(peer: Peer) {
+  if (!state || ringing.has(peer.id)) return;
+  const s = state;
+  const target = supabase.channel(`ring:${peer.id}`, { config: { broadcast: { self: false } } });
+  const others = s.participants.filter((p) => p.peer.id !== peer.id && p.state !== 'ringing').map((p) => p.peer);
+  const ring = () => target.send({ type: 'broadcast', event: 'ring', payload: { id: s.id, conversationId: s.role === 'caller' && s.peer.id === peer.id ? s.conversationId : null, video: s.video, from: me, with: others } });
+  target.subscribe((st) => {
+    if (st === 'SUBSCRIBED') ring();
+  });
+  const repeat = setInterval(ring, 3000);
+  const timeout = setTimeout(() => {
+    // Intet svar: fortæl de andre, og fjern personen
+    send('gone', { who: peer.id });
+    onGone(peer.id, 'no-answer');
+  }, RING_TIMEOUT);
+  ringing.set(peer.id, { repeat, timeout, ch: target });
+  // Push til telefonen, så de kan tage den, selv om appen er lukket (ignoreres, hvis push ikke er sat op)
+  supabase.rpc('ring_push', { callee: peer.id, conversation: s.conversationId, video: s.video }).then(() => {}, () => {});
+}
+function stopRinging(id: string) {
+  const r = ringing.get(id);
+  if (!r) return;
+  clearInterval(r.repeat);
+  clearTimeout(r.timeout);
+  supabase.removeChannel(r.ch);
+  ringing.delete(id);
+}
+function stopAllRinging() {
+  [...ringing.keys()].forEach(stopRinging);
+}
+
+const fresh = { speaker: true, poor: false, minimized: false, hint: null, cameraOff: false, startedAt: null, endReason: null, with: [] as Peer[] } as const;
 
 /** Ring op til en person i en 1:1-samtale */
 export async function startCall(peer: Peer, conversationId: string, video: boolean) {
   if (state) return;
   logged = false;
   const id = uuid();
-  const base: CallState = {
-    id,
-    role: 'caller',
-    peer,
-    conversationId,
-    video,
-    status: 'calling',
-    startedAt: null,
-    muted: false,
-    cameraOff: false,
-    facing: 'user',
-    local: null,
-    remote: null,
-    remoteVideo: false,
-    endReason: null,
-    ...fresh,
-  };
-  if (!callsSupported()) {
-    set({ ...base, status: 'ended', endReason: 'unsupported' });
-    return;
-  }
+  const base: CallState = { id, role: 'caller', peer, conversationId, video, status: 'calling', local: null, participants: [], ...fresh };
+  if (!callsSupported()) return set({ ...base, status: 'ended', endReason: 'unsupported' });
   set(base);
   let local: MediaStream;
   try {
     local = await getMedia(video);
   } catch {
-    set({ ...base, status: 'ended', endReason: 'denied' });
-    return;
+    return set({ ...base, status: 'ended', endReason: 'denied' });
   }
-  if (now()?.id !== id) {
-    local.getTracks().forEach((t) => t.stop());
-    return;
-  }
+  if (now()?.id !== id) return local.getTracks().forEach((t) => t.stop());
   patch({ local });
-  pc = makePeer(local);
   await joinCall(id);
   if (now()?.id !== id) return;
   tone = playTone('ringback');
+  addParticipant(peer, 'ringing');
+  ringPeer(peer);
+}
 
-  // Ring hos modtageren (gentages, hvis de først lige er kommet online)
-  const target = supabase.channel(`ring:${peer.id}`, { config: { broadcast: { self: false } } });
-  const ring = () => target.send({ type: 'broadcast', event: 'ring', payload: { id, conversationId, video, from: me } });
-  target.subscribe((s) => {
-    if (s === 'SUBSCRIBED') ring();
-  });
-  ringRepeat = setInterval(ring, 3000);
-  // Push til modtagerens telefon, så de kan tage den, selv om appen er lukket (ignoreres, hvis push ikke er sat op)
-  supabase.rpc('ring_push', { callee: peer.id, conversation: conversationId, video }).then(() => {}, () => {});
-  ringTimer = setTimeout(() => {
-    send('hangup');
-    finish('no-answer');
-  }, RING_TIMEOUT);
-  const cleanupTarget = () => supabase.removeChannel(target);
-  const stopWhenDone = setInterval(() => {
-    if (!state || state.id !== id || state.status !== 'calling') {
-      clearInterval(stopWhenDone);
-      cleanupTarget();
-    }
-  }, 500);
+/** Tilføj én eller flere personer til opkaldet (op til 4 i alt) */
+export function addToCall(peers: Peer[]) {
+  if (!state || state.status === 'ended' || state.status === 'ringing-in') return;
+  const room = MAX_IN_CALL - 1 - state.participants.length;
+  const list = peers.filter((p) => p.id !== me?.id && !state!.participants.some((x) => x.peer.id === p.id)).slice(0, Math.max(0, room));
+  if (!list.length) return;
+  list.forEach((p) => addParticipant(p, 'ringing'));
+  send('invited', { peers: list });
+  list.forEach(ringPeer);
+  showHint(list.length === 1 ? `Ringer til ${list[0].name.split(' ')[0]}…` : `Ringer til ${list.length} personer…`);
 }
 
 /* ---------- Bliv ringet op ---------- */
+
+/** Må denne person ringe til dig? Ikke blokeret, og I følger hinanden eller deler en samtale */
+async function mayRing(self: string, from: string) {
+  const [{ data: blocked }, { data: f }, { data: mine }] = await Promise.all([
+    supabase.from('blocks').select('blocked_id').eq('blocker_id', self).eq('blocked_id', from),
+    supabase.from('follows').select('follower_id').eq('status', 'accepted').or(`and(follower_id.eq.${self},followee_id.eq.${from}),and(follower_id.eq.${from},followee_id.eq.${self})`),
+    supabase.from('conversation_members').select('conversation_id').eq('user_id', self),
+  ]);
+  if ((blocked ?? []).length) return false;
+  if ((f ?? []).length) return true;
+  const ids = (mine ?? []).map((m) => m.conversation_id as string);
+  if (!ids.length) return false;
+  const { data: shared } = await supabase.from('conversation_members').select('conversation_id').in('conversation_id', ids).eq('user_id', from).limit(1);
+  return (shared ?? []).length > 0;
+}
 
 /** Lyt efter opkald til dig (monteres én gang, når man er logget ind) */
 export function listenForCalls(self: Peer) {
@@ -352,51 +438,34 @@ export function listenForCalls(self: Peer) {
   if (ringCh) supabase.removeChannel(ringCh);
   ringCh = supabase.channel(`ring:${self.id}`, { config: { broadcast: { self: false } } });
   ringCh.on('broadcast', { event: 'ring' }, async ({ payload }) => {
-    const { id, conversationId, video, from } = payload as { id: string; conversationId: string; video: boolean; from: Peer };
-    if (!from?.id || from.id === self.id) return;
-    if (state?.id === id) return;
+    const { id, conversationId, video, from } = payload as { id: string; conversationId: string | null; video: boolean; from: Peer };
+    const withPeers = ((payload.with ?? []) as Peer[]).filter((p) => p.id !== self.id);
+    if (!from?.id || from.id === self.id || state?.id === id) return;
     // Optaget i et andet opkald
     if (state && state.status !== 'ended') {
       const ch = supabase.channel(`call:${id}`);
-      ch.subscribe((s) => {
-        if (s === 'SUBSCRIBED') {
-          ch.send({ type: 'broadcast', event: 'busy', payload: {} });
+      ch.subscribe((st) => {
+        if (st === 'SUBSCRIBED') {
+          ch.send({ type: 'broadcast', event: 'busy', payload: { from: self.id, fromPeer: self } });
           setTimeout(() => supabase.removeChannel(ch), 1000);
         }
       });
       return;
     }
-    // Kun fra den anden person i en fælles 1:1-samtale, og ikke fra nogen, du har blokeret
-    const [{ data: members }, { data: blocked }] = await Promise.all([
-      supabase.from('conversation_members').select('user_id').eq('conversation_id', conversationId),
-      supabase.from('blocks').select('blocked_id').eq('blocker_id', self.id).eq('blocked_id', from.id),
-    ]);
-    const ids = (members ?? []).map((m) => m.user_id as string);
-    if (ids.length !== 2 || !ids.includes(from.id) || !ids.includes(self.id) || (blocked ?? []).length) return;
-    if (state && state.status !== 'ended') return;
-    logged = true; // modtageren logger ikke
-    set({
-      id,
-      role: 'callee',
-      peer: from,
-      conversationId,
-      video: !!video,
-      status: 'ringing-in',
-      startedAt: null,
-      muted: false,
-      cameraOff: false,
-      facing: 'user',
-      local: null,
-      remote: null,
-      remoteVideo: false,
-      endReason: null,
-      ...fresh,
-    });
+    if (!(await mayRing(self.id, from.id))) return;
+    if ((state && state.status !== 'ended') || (state as CallState | null)?.id === id) return;
+    // Samtalen bruges kun, hvis du selv er med i den
+    let conv: string | null = null;
+    if (conversationId) {
+      const { data } = await supabase.from('conversation_members').select('conversation_id').eq('conversation_id', conversationId).eq('user_id', self.id).maybeSingle();
+      conv = data ? conversationId : null;
+    }
+    logged = true; // kun den, der startede opkaldet, logger
+    set({ id, role: 'callee', peer: from, conversationId: conv, video: !!video, status: 'ringing-in', local: null, participants: [], ...fresh, with: withPeers });
     await joinCall(id);
     tone = playTone('ring');
-    // Opgiver den, der ringer, ser vi det som "hangup"; ellers stop efter lidt over 30 sek.
-    ringTimer = setTimeout(() => {
-      if (state?.id === id && state.status === 'ringing-in') finish('cancelled', false);
+    incomingTimer = setTimeout(() => {
+      if (state?.id === id && state.status === 'ringing-in') finish('cancelled', true);
     }, RING_TIMEOUT + 5000);
   });
   ringCh.subscribe();
@@ -406,96 +475,73 @@ export function listenForCalls(self: Peer) {
   };
 }
 
-/** Tag den */
+/** Tag den: sig "join", så alle i opkaldet forbinder til dig */
 export async function acceptCall() {
   if (!state || state.role !== 'callee' || state.status !== 'ringing-in') return;
-  clearTimers();
+  if (incomingTimer) clearTimeout(incomingTimer);
   stopTone();
   const id = state.id;
-  if (!callsSupported()) return finish('unsupported', false, true);
+  if (!callsSupported()) return finish('unsupported', true);
   patch({ status: 'connecting' });
   let local: MediaStream;
   try {
     local = await getMedia(state.video);
   } catch {
     send('decline');
-    return finish('denied', false);
+    return finish('denied', true);
   }
-  if (now()?.id !== id) {
-    local.getTracks().forEach((t) => t.stop());
-    return;
-  }
+  if (now()?.id !== id) return local.getTracks().forEach((t) => t.stop());
   patch({ local });
-  pc = makePeer(local);
-  send('accept');
+  // De andre, der allerede er med, vises med det samme (de forbinder om lidt)
+  addParticipant(state.peer, 'connecting');
+  state.with.forEach((p) => addParticipant(p, 'connecting'));
+  send('join');
 }
 
 /** Afvis */
 export function declineCall() {
   if (!state) return;
   send('decline');
-  finish('declined', false);
+  finish('declined', true);
 }
 
 /** Læg på (eller opgiv at ringe) */
 export function hangUp() {
   if (!state) return;
-  send('hangup');
-  finish(state.status === 'calling' ? 'cancelled' : 'hangup');
+  send('leave');
+  finish(state.status === 'calling' && !othersConnected() ? 'cancelled' : 'hangup');
 }
 
-/** Fortæl den anden, om du har slået lyden fra, sat på hold eller slukket kameraet */
+/** Fortæl de andre, om dit kamera er slukket */
 function sendState() {
   if (!state) return;
-  send('state', { muted: state.muted, held: state.held, cameraOff: state.cameraOff || !state.video });
+  send('state', { cameraOff: state.cameraOff || !state.video });
 }
 
-/** Mikrofon og kamera følger lydløs, hold og kamera-knappen */
-function applyTracks() {
-  if (!state?.local) return;
-  const { muted, held, cameraOff } = state;
-  state.local.getAudioTracks().forEach((t) => (t.enabled = !muted && !held));
-  state.local.getVideoTracks().forEach((t) => (t.enabled = !cameraOff && !held));
-  applyOutput();
-}
-
-export function toggleMute() {
-  if (!state?.local) return;
-  patch({ muted: !state.muted });
-  applyTracks();
-  sendState();
-}
-
-/** Sæt på hold: ingen lyd eller billede nogen af vejene, og den anden ser "på hold" */
-export function toggleHold() {
-  if (!state || state.status !== 'active') return;
-  patch({ held: !state.held });
-  applyTracks();
-  sendState();
-}
-
-/** Kamera til/fra. Er det et lydopkald, slås video til (og forbindelsen forhandles på ny). */
+/** Video til/fra (først når opkaldet er i gang). Er det et lydopkald, slås video til og forbindelserne forhandles på ny. */
 export async function toggleCamera() {
-  if (!state?.local) return;
+  if (!state?.local || state.status !== 'active') return;
   if (state.video && state.local.getVideoTracks().length) {
-    patch({ cameraOff: !state.cameraOff });
-    applyTracks();
+    const off = !state.cameraOff;
+    state.local.getVideoTracks().forEach((t) => (t.enabled = !off));
+    patch({ cameraOff: off });
     sendState();
     return;
   }
-  // Fra lyd til video
   try {
-    const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: state.facing, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } });
     const track = cam.getVideoTracks()[0];
-    if (!track || !state?.local || !pc) return track?.stop();
+    if (!track || !state?.local) return track?.stop();
     state.local.addTrack(track);
-    pc.addTrack(track, state.local);
+    pcs.forEach((conn) => conn.addTrack(track, state!.local!));
     patch({ video: true, cameraOff: false, local: new MediaStream(state.local.getTracks()) });
-    applyTracks();
-    if (state.status === 'active') {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      send('offer', { sdp: offer });
+    // Forhandl på ny med hver af de andre
+    for (const p of state.participants) {
+      const conn = pcs.get(p.peer.id);
+      if (!conn || conn.signalingState !== 'stable') continue;
+      const offer = await conn.createOffer();
+      await conn.setLocalDescription(offer);
+      send('offer', { to: p.peer.id, sdp: offer });
     }
     sendState();
   } catch {
@@ -503,44 +549,26 @@ export async function toggleCamera() {
   }
 }
 
-/** Skift mellem kameraet foran og bagpå (telefon) */
-export async function flipCamera() {
-  if (!state?.local || !state.video) return;
-  const facing = state.facing === 'user' ? 'environment' : 'user';
-  try {
-    const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } });
-    const track = cam.getVideoTracks()[0];
-    if (!track || !state?.local) return;
-    const sender = pc?.getSenders().find((x) => x.track?.kind === 'video');
-    await sender?.replaceTrack(track);
-    const old = state.local.getVideoTracks()[0];
-    old?.stop();
-    if (old) state.local.removeTrack(old);
-    state.local.addTrack(track);
-    patch({ facing, local: new MediaStream(state.local.getTracks()) });
-    applyTracks();
-  } catch {
-    showHint('Kameraet kunne ikke skiftes');
-  }
-}
-
 /* ---------- Lyd ud: højttaler eller "ved øret" ---------- */
 
 let remoteEl: HTMLMediaElement | null = null;
-/** Opkaldsskærmen fortæller, hvilket element der afspiller den andens lyd */
-export function registerRemoteEl(el: HTMLMediaElement | null) {
+/** Elementerne, der afspiller de andres lyd (ét pr. deltager) */
+const remoteEls = new Set<HTMLMediaElement>();
+export function registerRemoteEl(el: HTMLMediaElement | null, add = true) {
+  if (!el) return;
+  if (add) remoteEls.add(el);
+  else remoteEls.delete(el);
   remoteEl = el;
   applyOutput();
 }
 
 function applyOutput() {
-  const el = remoteEl;
-  if (!el || !state) return;
-  // På hold hører man ikke den anden
-  el.muted = state.held;
-  try {
-    el.volume = state.speaker ? 1 : 0.35;
-  } catch {}
+  if (!state) return;
+  remoteEls.forEach((el) => {
+    try {
+      el.volume = state!.speaker ? 1 : 0.35;
+    } catch {}
+  });
 }
 
 /**
@@ -558,7 +586,8 @@ export async function toggleSpeaker() {
       if (outs.length > 1) {
         const loud = outs.find((d) => /speaker|højttaler|built-in speaker/i.test(d.label)) ?? outs.find((d) => d.deviceId !== 'default') ?? outs[0];
         const quiet = outs.find((d) => /earpiece|receiver|øre/i.test(d.label)) ?? outs.find((d) => d.deviceId === 'default') ?? outs[0];
-        await el.setSinkId((speaker ? loud : quiet).deviceId);
+        const sink = (speaker ? loud : quiet).deviceId;
+        await Promise.all([...remoteEls].map((x) => (x as HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> }).setSinkId?.(sink)));
         ok = true;
       }
     }
@@ -566,9 +595,11 @@ export async function toggleSpeaker() {
   if (!ok && el) {
     // Lydstyrke som "ved øret" / højttaler. iPhone tillader ikke at ændre den fra en side.
     const want = speaker ? 1 : 0.35;
-    try {
-      el.volume = want;
-    } catch {}
+    remoteEls.forEach((x) => {
+      try {
+        x.volume = want;
+      } catch {}
+    });
     ok = Math.abs(el.volume - want) < 0.01;
   }
   if (!ok) return showHint('Styr lyden med telefonens knapper');
@@ -586,42 +617,52 @@ function showHint(text: string) {
 /* ---------- Forbindelsens kvalitet ---------- */
 
 let qualityTimer: ReturnType<typeof setInterval> | null = null;
-function watchQuality(conn: RTCPeerConnection) {
-  if (qualityTimer) clearInterval(qualityTimer);
+function watchQuality() {
+  if (qualityTimer) return;
   let last = { lost: 0, got: 0 };
   qualityTimer = setInterval(async () => {
-    if (!state || state.status !== 'active' || pc !== conn) {
+    if (!state || state.status === 'ended' || !pcs.size) {
       if (qualityTimer) clearInterval(qualityTimer);
       qualityTimer = null;
       return;
     }
     try {
-      const stats = await conn.getStats();
       let lost = 0;
       let got = 0;
       let rtt = 0;
-      stats.forEach((r: any) => {
-        if (r.type === 'inbound-rtp' && r.kind === 'audio') {
-          lost += r.packetsLost ?? 0;
-          got += r.packetsReceived ?? 0;
-        }
-        if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.currentRoundTripTime) rtt = r.currentRoundTripTime;
-      });
+      for (const conn of pcs.values()) {
+        const stats = await conn.getStats();
+        stats.forEach((r: any) => {
+          if (r.type === 'inbound-rtp' && r.kind === 'audio') {
+            lost += r.packetsLost ?? 0;
+            got += r.packetsReceived ?? 0;
+          }
+          if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.currentRoundTripTime) rtt = Math.max(rtt, r.currentRoundTripTime);
+        });
+      }
       const dl = lost - last.lost;
       const dg = got - last.got;
       last = { lost, got };
       const loss = dg + dl > 0 ? dl / (dg + dl) : 0;
       const poor = loss > 0.08 || rtt > 0.6;
-      if (poor !== state.poor) patch({ poor });
+      if (state && poor !== state.poor) patch({ poor });
     } catch {}
   }, 3000);
 }
 
 /* ---------- Lille / stor ---------- */
 
-/** Gør opkaldet lille (pille øverst), så man kan bruge appen imens, eller stort igen */
+/** Gør opkaldet lille (pille), så man kan bruge appen imens, eller stort igen */
 export function setMinimized(minimized: boolean) {
   if (state && state.status !== 'ended') patch({ minimized });
+}
+
+/** 1:1-samtalen med den, du ringer med (oprettes, hvis du ikke allerede har en) */
+export async function chatWithPeer(): Promise<string | null> {
+  if (!state) return null;
+  if (state.conversationId) return state.conversationId;
+  const { data } = await supabase.rpc('start_conversation', { member_ids: [state.peer.id] });
+  return (data as string) ?? null;
 }
 
 /** Luk opkaldsskærmen efter "Opkaldet er slut" */
@@ -631,25 +672,31 @@ export function dismissCall() {
 
 /* ---------- Afslut og log ---------- */
 
-function finish(reason: EndReason, _notify = true, quiet = false) {
+function finish(reason: EndReason, quiet = false) {
   if (!state || state.status === 'ended') return;
-  clearTimers();
+  if (incomingTimer) clearTimeout(incomingTimer);
+  incomingTimer = null;
+  stopAllRinging();
   stopTone();
   if (qualityTimer) clearInterval(qualityTimer);
   qualityTimer = null;
   const s = state;
   const seconds = s.startedAt ? Math.round((Date.now() - s.startedAt) / 1000) : 0;
-  pc?.getSenders().forEach((x) => x.track?.stop());
+  pcs.forEach((conn) => {
+    conn.getSenders().forEach((x) => x.track?.stop());
+    try {
+      conn.close();
+    } catch {}
+  });
+  pcs.clear();
+  pendingIce.clear();
   s.local?.getTracks().forEach((t) => t.stop());
-  pc?.close();
-  pc = null;
-  pendingIce = [];
   const ch = callCh;
   callCh = null;
   if (ch) setTimeout(() => supabase.removeChannel(ch), 800);
 
-  // Kun den, der ringede, skriver opkaldet i samtalen
-  if (s.role === 'caller' && !logged && reason !== 'denied' && reason !== 'unsupported') {
+  // Kun den, der startede opkaldet, skriver det i 1:1-samtalen
+  if (s.role === 'caller' && !logged && s.conversationId && reason !== 'denied' && reason !== 'unsupported') {
     logged = true;
     const status = s.startedAt ? 'ended' : reason === 'declined' ? 'declined' : reason === 'busy' ? 'busy' : 'missed';
     supabase
@@ -658,9 +705,11 @@ function finish(reason: EndReason, _notify = true, quiet = false) {
       .then(() => {});
   }
 
-  if (quiet) return set(null);
-  set({ ...s, status: 'ended', endReason: reason, local: null, remote: null, minimized: false, hint: null });
-  // Skærmen "Opkaldet er slut" lukker af sig selv
+  if (quiet && (reason === 'declined' || reason === 'cancelled' || reason === 'unsupported')) {
+    // Modtageren: afvist eller ubesvaret lukker bare (uden "Opkaldet er slut")
+    if (reason !== 'unsupported') return set(null);
+  }
+  set({ ...s, status: 'ended', endReason: reason, local: null, participants: [], minimized: false, hint: null });
   const id = s.id;
   setTimeout(() => {
     if (state?.id === id && state.status === 'ended') set(null);
