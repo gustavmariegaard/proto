@@ -36,6 +36,8 @@ type Props = {
   postId: string;
   /** Opslagets forfatter (får mærket "Forfatter") */
   postAuthorId?: string;
+  /** Opslaget er lagt op som en side: kun kommentarer skrevet som siden får "Forfatter" */
+  postPageId?: string | null;
   open: boolean;
   onClose: () => void;
   /** Nyt antal kommentarer efter man har skrevet eller slettet */
@@ -43,7 +45,7 @@ type Props = {
 };
 
 /** Kommentarer som ark (prototypens CommentsSheet): halv højde fra start, kan trækkes op. */
-export function CommentsSheet({ postId, postAuthorId, open, onClose, onCount }: Props) {
+export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose, onCount }: Props) {
   const me = useMe();
   // Som side: kommentarer skrives som siden
   const { acting } = useActingAs(me.id);
@@ -170,7 +172,8 @@ export function CommentsSheet({ postId, postAuthorId, open, onClose, onCount }: 
                     {who}
                   </T>
                   {asSide && <Icon name="building" size={13} color={color.textSecondary} />}
-                  {!asSide && c.author_id === postAuthorId && (
+                  {/* "Forfatter" = den, der lagde opslaget op: siden selv (ved sideopslag) eller personen */}
+                  {(postPageId ? c.page_id === postPageId : !asSide && c.author_id === postAuthorId) && (
                     <T v="captionStrong" c={color.textSecondary}>
                       Forfatter
                     </T>

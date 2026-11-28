@@ -85,9 +85,9 @@ await check('Menuen lukker ved fanetryk', async () => {
   await see('Skal vi have flere cykelstier?');
   if (await page.getByLabel('Luk Mere').count()) throw new Error('menuen er stadig åben');
 });
-await check('Filter i debatten', async () => {
-  await page.getByRole('button', { name: /Filtrér debatten/ }).click();
-  await see('Vis opslag om');
+await check('Rediger interesser fra debatten', async () => {
+  await page.getByRole('button', { name: 'Rediger interesser' }).first().click();
+  await see('Dine interesser');
   await page.keyboard.press('Escape');
   await go('/debat');
 });

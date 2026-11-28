@@ -42,7 +42,7 @@ export default function PostDetail() {
       {post && (
         <CommentsSheet
           postId={post.id}
-          postAuthorId={post.author_id}
+          postAuthorId={post.author_id} postPageId={post.page_id}
           open={open}
           onClose={() => router.setParams({ kommentarer: undefined })}
           onCount={(n) => {

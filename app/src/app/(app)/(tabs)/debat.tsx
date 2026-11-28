@@ -1,15 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
-import { Button } from '@/components/Button';
-import { Choice, parts } from '@/components/CreateParts';
-import { MintTile } from '@/components/CreateFlow';
-import { CheckBox } from '@/components/CheckBox';
 import { IconButton } from '@/components/IconButton';
 import { PageOnlyNotice } from '@/components/PageOnlyNotice';
-import { Sheet } from '@/components/Sheet';
 import { useActingAs } from '@/lib/actingAs';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PostCard } from '@/components/PostCard';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
@@ -53,8 +47,6 @@ export default function Debate() {
 
 function PersonDebate() {
   const me = useMe();
-  const insets = useSafeAreaInsets();
-  const [filterOpen, setFilterOpen] = useState(false);
   const [interests, setInterests] = useState<Interest[]>([]);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -78,12 +70,6 @@ function PersonDebate() {
       load();
     }, [load]),
   );
-
-  const toggle = async (t: Interest) => {
-    setInterests((l) => l.map((x) => (x.topic === t.topic ? { ...x, active: !x.active } : x)));
-    await supabase.from('interests').update({ active: !t.active }).eq('user_id', me.id).eq('topic', t.topic);
-    load();
-  };
 
   const showAll = async () => {
     setInterests((l) => l.map((x) => ({ ...x, active: true })));
@@ -109,9 +95,10 @@ function PersonDebate() {
         </T>
         <IconButton
           icon="sliders"
-          label={off.length ? `Filtrér debatten. ${off.length} interesser er skjult` : 'Filtrér debatten'}
+          label="Rediger interesser"
           dot={off.length > 0}
-          onPress={() => setFilterOpen(true)}
+          // Direkte til dine interesser (som på Flicks)
+          onPress={() => setEditing(true)}
         />
       </View>
       {off.length > 0 && (
@@ -182,35 +169,6 @@ function PersonDebate() {
           />
         )}
       />
-      <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Vis opslag om" dim initialSize="auto">
-        <View style={[s.filter, { paddingBottom: 16 + insets.bottom }]} accessibilityLabel="Dine interesser">
-          {interests.length === 0 && (
-            <T v="bodyS" c={color.textSecondary}>
-              Du har ingen interesser endnu. Tilføj nogle for at se debatten om dem.
-            </T>
-          )}
-          {interests.map((t) => (
-            <Choice key={t.topic} on={t.active} label={t.topic} onPress={() => toggle(t)}>
-              <MintTile icon="compass" />
-              <View style={parts.choiceText}>
-                <T v="label">{t.topic}</T>
-              </View>
-              <CheckBox on={t.active} />
-            </Choice>
-          ))}
-          <Button
-            variant="secondary"
-            icon="edit"
-            block
-            onPress={() => {
-              setFilterOpen(false);
-              setEditing(true);
-            }}
-          >
-            Rediger interesser
-          </Button>
-        </View>
-      </Sheet>
       <TopicsSheet
         open={editing}
         onClose={() => {
@@ -228,7 +186,6 @@ const s = StyleSheet.create({
   pageOnly: { gap: 14, paddingHorizontal: 20 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginRight: -10 },
   filtered: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -6, paddingHorizontal: 4 },
-  filter: { gap: 10, paddingTop: 8, paddingHorizontal: 16 },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',

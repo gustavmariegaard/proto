@@ -277,7 +277,7 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
           onRemoved?.('deleted');
         }}
       />
-      {!onComments && <CommentsSheet postId={post.id} postAuthorId={post.author_id} open={sheet} onClose={() => setSheet(false)} onCount={setComments} />}
+      {!onComments && <CommentsSheet postId={post.id} postAuthorId={post.author_id} postPageId={post.page_id} open={sheet} onClose={() => setSheet(false)} onCount={setComments} />}
     </>
   );
 }

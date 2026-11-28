@@ -114,7 +114,7 @@ export default function PostMedia() {
             </>
           )}
         >
-          <CommentsSheet postId={post.id} postAuthorId={post.author_id} open={showComments} onClose={() => setShowComments(false)} onCount={setComments} />
+          <CommentsSheet postId={post.id} postAuthorId={post.author_id} postPageId={post.page_id} open={showComments} onClose={() => setShowComments(false)} onCount={setComments} />
         </MediaViewer>
       )}
     </View>
