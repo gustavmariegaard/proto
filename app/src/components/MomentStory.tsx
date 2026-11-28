@@ -166,7 +166,12 @@ export function MomentStory({ moments, startAtUnseen, onEnd, onBeforeStart, onCl
       <LightEdges />
       {/* Billedet fylder hele skærmen */}
       <View style={[StyleSheet.absoluteFill, s.photo]}>
-        {current.media_path ? (
+        {current.media_path && current.layout ? (
+          // Eget foto/video med udseende og tekst fra editoren
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <MomentCanvas key={current.id} layout={readLayout(current.layout)} media={{ path: current.media_path, video: current.media_type === 'video' }} playing={!paused} />
+          </View>
+        ) : current.media_path ? (
           current.media_type === 'video' ? (
             <VideoView key={current.id} path={current.media_path} active={!paused} contentFit="cover" />
           ) : (

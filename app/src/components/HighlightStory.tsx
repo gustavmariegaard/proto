@@ -91,7 +91,11 @@ export function HighlightStory({ items, title, startAt = 0, onClose, actions }: 
       <StatusBar style="dark" />
       <LightEdges />
       <View style={StyleSheet.absoluteFill}>
-        {current.media_path ? (
+        {current.media_path && current.layout ? (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <MomentCanvas key={current.id} layout={readLayout(current.layout)} media={{ path: current.media_path, video }} playing={!held} />
+          </View>
+        ) : current.media_path ? (
           video ? (
             <VideoView key={current.id} path={current.media_path} active={!held} />
           ) : (

@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useVideoPlayer, VideoView as ExpoVideoView } from 'expo-video';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PanResponder, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { imageSource } from '@/lib/media';
@@ -12,7 +13,8 @@ import { VideoView } from './VideoView';
 
 /* ---------- Udseendet af et delt opslag i et moment ---------- */
 
-export type CardStyle = 'kort' | 'moerk' | 'medie' | 'kompakt';
+/** Delt opslag: kort, moerk, medie, kompakt. Eget foto/video: fuld, kort, ramme. */
+export type CardStyle = 'kort' | 'moerk' | 'medie' | 'kompakt' | 'fuld' | 'ramme';
 export type Backdrop = 'sloeret' | 'mint' | 'sort' | 'lys';
 export type Xf = { x: number; y: number; scale: number; rot: number };
 export type MomentText = Xf & { id: string; text: string; color: string; box: boolean };
@@ -24,6 +26,15 @@ export const cardStyles: { value: CardStyle; label: string }[] = [
   { value: 'medie', label: 'Kun billedet' },
   { value: 'kompakt', label: 'Kompakt' },
 ];
+/** Udseender for et nyt moment med eget foto eller video */
+export const mediaStyles: { value: CardStyle; label: string }[] = [
+  { value: 'fuld', label: 'Fyld skærmen' },
+  { value: 'kort', label: 'Afrundet' },
+  { value: 'ramme', label: 'Hvid ramme' },
+];
+/** Eget foto/video: lokal fil (i editoren) eller sti i media-mappen (når momentet vises) */
+export type CanvasMedia = { uri?: string; path?: string; video: boolean };
+export const defaultMediaLayout = (): MomentLayout => ({ v: 1, style: 'fuld', bg: 'sloeret', x: 0.5, y: 0.5, scale: 1, rot: 0, texts: [] });
 export const backdrops: Backdrop[] = ['sloeret', 'mint', 'sort', 'lys'];
 export const textColors = [color.white, color.ink900, color.green500, color.green200, '#ffd166', '#ff7a7a', '#7ab8ff'];
 
@@ -37,7 +48,7 @@ export function readLayout(raw: unknown): MomentLayout {
   const num = (n: unknown, f: number) => (typeof n === 'number' && isFinite(n) ? n : f);
   return {
     v: 1,
-    style: cardStyles.some((c) => c.value === r.style) ? (r.style as CardStyle) : d.style,
+    style: [...cardStyles, ...mediaStyles].some((c) => c.value === r.style) ? (r.style as CardStyle) : d.style,
     bg: backdrops.includes(r.bg as Backdrop) ? (r.bg as Backdrop) : d.bg,
     x: num(r.x, d.x),
     y: num(r.y, d.y),
@@ -62,7 +73,10 @@ export const onBox = (c: string) => (c === color.white || c === color.green200 |
 
 type Props = {
   layout: MomentLayout;
-  post: PostCard;
+  /** Et delt opslag … */
+  post?: PostCard;
+  /** … eller eget foto/video (nyt moment) */
+  media?: CanvasMedia;
   /** Videoen spiller (pause, når man holder fingeren nede) */
   playing?: boolean;
   /** Teksten, der er ved at blive skrevet, vises ikke på lærredet */
@@ -83,23 +97,24 @@ type Props = {
  * Et delt opslag som moment: baggrund, opslaget (flyttet, skaleret og drejet) og tekster henover.
  * Bruges både i editoren ("Del som moment") og når momentet vises.
  */
-export function MomentCanvas({ layout, post, playing = true, hideText, edit, children }: Props) {
+export function MomentCanvas({ layout, post, media, playing = true, hideText, edit, children }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const k = size.w ? size.w / REF : 1;
-  const image = post.media_type !== 'video' ? post.image_paths[0] : undefined;
+  const image = post ? (post.media_type !== 'video' ? post.image_paths[0] : undefined) : media && !media.video ? media.path : undefined;
+  const uri = media && !media.video ? media.uri : undefined;
 
   const setPost = (xf: Xf) => edit?.setLayout((l) => ({ ...l, ...xf }));
   const setText = (id: string) => (xf: Xf) => edit?.setLayout((l) => ({ ...l, texts: l.texts.map((t) => (t.id === id ? { ...t, ...xf } : t)) }));
 
   return (
     <View style={StyleSheet.absoluteFill} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-      <Backdrop bg={layout.bg} image={image} />
+      <Backdrop bg={layout.bg} image={image} uri={uri} />
       {/* To fingre et vilkårligt sted på baggrunden: skalér og drej opslaget */}
       {edit && <PinchArea size={size} get={() => layout} set={setPost} />}
       {size.w > 0 && (
         <>
           <Movable xf={layout} size={size} edit={edit && { set: setPost, onTap: edit.onTapPost, onGuides: edit.onGuides }}>
-            <PostLook post={post} style={layout.style} k={k} playing={playing} />
+            {post ? <PostLook post={post} style={layout.style} k={k} playing={playing} /> : media ? <MediaLook media={media} style={layout.style} k={k} playing={playing} /> : null}
           </Movable>
           {layout.texts
             .filter((t) => t.id !== hideText)
@@ -130,11 +145,11 @@ export function MomentCanvas({ layout, post, playing = true, hideText, edit, chi
 
 /* ---------- Baggrunde ---------- */
 
-function Backdrop({ bg, image }: { bg: Backdrop; image?: string }) {
-  if (bg === 'sloeret' && image) {
+function Backdrop({ bg, image, uri }: { bg: Backdrop; image?: string; uri?: string }) {
+  if (bg === 'sloeret' && (image || uri)) {
     return (
       <View style={[StyleSheet.absoluteFill, s.clip]} pointerEvents="none">
-        <Image source={imageSource(image)} style={s.blur} contentFit="cover" blurRadius={30} />
+        <Image source={uri ? { uri } : imageSource(image)} style={s.blur} contentFit="cover" blurRadius={30} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.32)' }]} />
       </View>
     );
@@ -162,12 +177,58 @@ function Backdrop({ bg, image }: { bg: Backdrop; image?: string }) {
 }
 
 /** Baggrundens farve i små runde knapper (editoren) */
-export function BackdropSwatch({ bg, image, size = 22 }: { bg: Backdrop; image?: string; size?: number }) {
+export function BackdropSwatch({ bg, image, uri, size = 22 }: { bg: Backdrop; image?: string; uri?: string; size?: number }) {
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', borderWidth: 2, borderColor: color.white }}>
-      <Backdrop bg={bg} image={image} />
+      <Backdrop bg={bg} image={image} uri={uri} />
     </View>
   );
+}
+
+/* ---------- Eget foto eller video i tre udseender ---------- */
+
+function MediaLook({ media, style, k, playing }: { media: CanvasMedia; style: CardStyle; k: number; playing: boolean }) {
+  // Billedets format (bredde/højde) kendes først, når det er hentet. Video: stående 9:16.
+  const [ratio, setRatio] = useState(media.video ? 9 / 16 : 3 / 4);
+  const full = style === 'fuld';
+  const w = (full ? REF : 290) * k;
+  const h = w / ratio;
+  const r = full ? 0 : style === 'ramme' ? 6 * k : 22 * k;
+  const inner = (
+    <View style={{ width: w, height: h, borderRadius: r, overflow: 'hidden', backgroundColor: color.ink900 }}>
+      {media.video ? (
+        media.uri ? (
+          <LocalVideo uri={media.uri} playing={playing} />
+        ) : media.path ? (
+          <VideoView path={media.path} active={playing} contentFit="cover" />
+        ) : null
+      ) : (
+        <Image
+          source={media.uri ? { uri: media.uri } : imageSource(media.path)}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          onLoad={(e) => e.source?.width && e.source?.height && setRatio(e.source.width / e.source.height)}
+        />
+      )}
+    </View>
+  );
+  if (style === 'ramme') return <View style={[s.lift, { padding: 10 * k, paddingBottom: 40 * k, borderRadius: 8 * k, backgroundColor: color.white }]}>{inner}</View>;
+  if (style === 'kort') return <View style={[s.lift, { borderRadius: r }]}>{inner}</View>;
+  return inner;
+}
+
+/** Video fra telefonen (i editoren, før den er lagt op) */
+function LocalVideo({ uri, playing }: { uri: string; playing: boolean }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+  useEffect(() => {
+    if (playing) player.play();
+    else player.pause();
+  }, [playing, player]);
+  return <ExpoVideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
 }
 
 /* ---------- Opslaget i de fire udseender ---------- */

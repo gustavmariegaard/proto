@@ -1,18 +1,16 @@
-import { Image } from 'expo-image';
-import { LightEdges } from '@/components/LightEdges';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useVideoPlayer, VideoView as ExpoVideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Button } from '@/components/Button';
-import { CreateButton, CreateShell, MediaFrame, OptionRow } from '@/components/CreateFlow';
+import { CreateShell, OptionRow } from '@/components/CreateFlow';
 import { Icon } from '@/components/Icon';
 import { PageOnlyNotice } from '@/components/PageOnlyNotice';
-import { backdrops, BackdropSwatch, CanvasButton, cardStyles, defaultLayout, Guides, MomentCanvas, onBox, textColors, TrashTarget, type MomentLayout } from '@/components/MomentCanvas';
+import { backdrops, BackdropSwatch, CanvasButton, cardStyles, defaultLayout, defaultMediaLayout, Guides, mediaStyles, MomentCanvas, onBox, textColors, TrashTarget, type CanvasMedia, type MomentLayout } from '@/components/MomentCanvas';
+import { useBlackChrome } from '@/lib/useDarkChrome';
 import { T } from '@/components/T';
 import { noOutline } from '@/components/TextField';
 import { pickMedia, uploadImage, uploadVideo } from '@/lib/media';
@@ -102,39 +100,17 @@ function Camera() {
   };
   const gallery = async () => fromAsset(await pickMedia(true));
 
-  /* Trin 2: se det, og del */
+  /* Trin 2: editoren (tekst, flyt, knib, udseende og baggrund), og del */
   if (captured) {
     return (
-      <CreateShell
-        kind="moment"
-        progress={[2, 2]}
-        kicker="Trin 2 af 2"
-        title="Klar til at dele"
-        lead={side ? 'Momentet vises på siden i 24 timer.' : 'Dem, der følger dig, kan se dit moment i 24 timer.'}
-        onClose={() => setCaptured(null)}
-        closeIcon="chevron-left"
-        closeLabel="Tilbage"
-        footer={
-          <>
-            {!!error && (
-              <T v="bodyS" c={color.danger} accessibilityLiveRegion="polite">
-                {error}
-              </T>
-            )}
-            <CreateButton loading={busy} onPress={() => share(captured, null)}>
-              Del moment
-            </CreateButton>
-          </>
-        }
-      >
-        <MediaFrame ratio={9 / 16} width={220} onRemove={() => setCaptured(null)} removeLabel="Kassér">
-          {captured.video ? (
-            <LocalVideo uri={captured.uri} />
-          ) : (
-            <Image source={{ uri: captured.uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel="Dit billede" />
-          )}
-        </MediaFrame>
-      </CreateShell>
+      <MomentEditor
+        media={{ uri: captured.uri, video: captured.video }}
+        busy={busy}
+        error={error}
+        backIcon="chevron-left"
+        onBack={() => setCaptured(null)}
+        onShare={(layout) => share(captured, null, layout)}
+      />
     );
   }
 
@@ -149,16 +125,6 @@ function Camera() {
   );
 }
 
-/** Den valgte video (fra telefonen) */
-function LocalVideo({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri, (p) => {
-    p.loop = true;
-    p.muted = true;
-    p.play();
-  });
-  return <ExpoVideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} accessibilityLabel="Din video" />;
-}
-
 /* ---------- Del som moment ---------- */
 
 /**
@@ -168,18 +134,61 @@ function LocalVideo({ uri }: { uri: string }) {
  */
 function ShareMoment({ postId }: { postId: string }) {
   const insets = useSafeAreaInsets();
+  useBlackChrome();
   const [post, setPost] = useState<PostCard | null | undefined>(undefined);
-  const [layout, setLayout] = useState<MomentLayout>(defaultLayout);
+  const { busy, error, share } = useShare();
+  useEffect(() => {
+    getPost(postId).then(setPost);
+  }, [postId]);
+
+  if (post === null) {
+    return (
+      <View style={[s.smoment, s.center]}>
+        <T v="bodyS" c={color.white}>
+          Opslaget findes ikke længere.
+        </T>
+        <View style={[s.smTop, { paddingTop: insets.top + 8 }]}>
+          <CanvasButton label="Luk" onPress={close}>
+            <Icon name="close" size={22} color={color.white} />
+          </CanvasButton>
+        </View>
+      </View>
+    );
+  }
+  if (!post) return <View style={s.smoment} />;
+  return <MomentEditor post={post} busy={busy} error={error} onBack={close} onShare={(layout) => share(null, postId, layout)} />;
+}
+
+/**
+ * Selve editoren, både til "Del som moment" (et opslag) og nyt moment (eget foto eller video).
+ * Sort top og bund, som på Flicks.
+ */
+function MomentEditor({
+  post,
+  media,
+  busy,
+  error,
+  backIcon = 'close',
+  onBack,
+  onShare,
+}: {
+  post?: PostCard;
+  media?: CanvasMedia;
+  busy: boolean;
+  error: string;
+  backIcon?: 'close' | 'chevron-left';
+  onBack: () => void;
+  onShare: (layout: MomentLayout) => void;
+}) {
+  useBlackChrome();
+  const insets = useSafeAreaInsets();
+  const styles = post ? cardStyles : mediaStyles;
+  const [layout, setLayout] = useState<MomentLayout>(post ? defaultLayout : defaultMediaLayout);
   const [editing, setEditing] = useState<{ id: string; text: string; color: string; box: boolean; isNew: boolean } | null>(null);
   const [drag, setDrag] = useState({ on: false, over: false });
   const [guides, setGuides] = useState({ v: false, h: false });
   const [toast, setToast] = useState('');
   const [hint, setHint] = useState(true);
-  const { busy, error, share } = useShare();
-
-  useEffect(() => {
-    getPost(postId).then(setPost);
-  }, [postId]);
   // Kort vejledning, der forsvinder af sig selv
   useEffect(() => {
     const t = setTimeout(() => setHint(false), 4500);
@@ -192,13 +201,14 @@ function ShareMoment({ postId }: { postId: string }) {
   }, [toast]);
 
   const image = post && post.media_type !== 'video' ? post.image_paths[0] : undefined;
-  const bgs = backdrops.filter((b) => b !== 'sloeret' || image);
+  const uri = media && !media.video ? media.uri : undefined;
+  const bgs = backdrops.filter((b) => b !== 'sloeret' || image || uri);
 
   const nextStyle = () => {
     setHint(false);
     setLayout((l) => {
-      const i = cardStyles.findIndex((c) => c.value === l.style);
-      const next = cardStyles[(i + 1) % cardStyles.length];
+      const i = styles.findIndex((c) => c.value === l.style);
+      const next = styles[(i + 1) % styles.length];
       setToast(next.label);
       return { ...l, style: next.value };
     });
@@ -224,29 +234,14 @@ function ShareMoment({ postId }: { postId: string }) {
     setEditing(null);
   };
 
-  if (post === null) {
-    return (
-      <View style={[s.smoment, s.center]}>
-        <T v="bodyS" c={color.white}>
-          Opslaget findes ikke længere.
-        </T>
-        <View style={[s.smTop, { paddingTop: insets.top + 8 }]}>
-          <CanvasButton label="Luk" onPress={close}>
-            <Icon name="close" size={22} color={color.white} />
-          </CanvasButton>
-        </View>
-      </View>
-    );
-  }
-
   return (
-    <View style={s.smoment} accessibilityLabel="Del som moment">
-      <StatusBar style="dark" />
-      <LightEdges />
-      {post && (
+    <View style={s.smoment} accessibilityLabel={post ? 'Del som moment' : 'Nyt moment'}>
+      <StatusBar style="light" />
+      {(post || media) && (
         <MomentCanvas
           layout={layout}
           post={post}
+          media={media}
           hideText={editing?.id}
           edit={{
             setLayout,
@@ -267,12 +262,12 @@ function ShareMoment({ postId }: { postId: string }) {
       {/* Øverst: luk, baggrund og tekst */}
       {!editing && !drag.on && (
         <View style={[s.smTop, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
-          <CanvasButton label="Luk" onPress={close}>
-            <Icon name="close" size={22} color={color.white} />
+          <CanvasButton label={backIcon === 'close' ? 'Luk' : 'Tilbage'} onPress={onBack}>
+            <Icon name={backIcon} size={22} color={color.white} />
           </CanvasButton>
           <View style={{ flex: 1 }} pointerEvents="none" />
           <CanvasButton label="Skift baggrund" onPress={nextBg}>
-            <BackdropSwatch bg={layout.bg} image={image} />
+            <BackdropSwatch bg={layout.bg} image={image} uri={uri} />
           </CanvasButton>
           <CanvasButton label="Skriv tekst" onPress={startText}>
             <T style={s.aa}>Aa</T>
@@ -307,7 +302,7 @@ function ShareMoment({ postId }: { postId: string }) {
           {hint && (
             <View style={s.hint} pointerEvents="none">
               <T v="caption" c={color.white} style={{ textAlign: 'center' }}>
-                Tryk på opslaget for at skifte udseende. Træk for at flytte, knib for at ændre størrelse.
+                {post ? 'Tryk på opslaget for at skifte udseende.' : 'Tryk på billedet for at skifte udseende.'} Træk for at flytte, knib for at ændre størrelse.
               </T>
             </View>
           )}
@@ -316,7 +311,7 @@ function ShareMoment({ postId }: { postId: string }) {
               {error}
             </T>
           )}
-          <Button variant="highlight" block loading={busy} disabled={!post} onPress={() => share(null, postId, layout)}>
+          <Button variant="highlight" block loading={busy} onPress={() => onShare(layout)}>
             Del moment
           </Button>
         </View>
