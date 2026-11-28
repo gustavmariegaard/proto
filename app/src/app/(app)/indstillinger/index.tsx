@@ -2,7 +2,9 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AccScreen, SetRow } from '@/components/AccountParts';
+import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
+import { canPost, roleLabel, useActingAs } from '@/lib/actingAs';
 import { T } from '@/components/T';
 import { useMe, useSession } from '@/lib/session';
 import { languageByCode } from '@/lib/settings';
@@ -22,6 +24,7 @@ const publicFigureHint: Record<Status, string> = {
 export default function Settings() {
   const me = useMe();
   const { signOut } = useSession();
+  const { acting, switchTo } = useActingAs(me.id);
   const [language, setLanguage] = useState('da');
   const [status, setStatus] = useState<Status>('ingen');
   const [children, setChildren] = useState<string[]>([]);
@@ -41,6 +44,55 @@ export default function Settings() {
       load();
     }, [load]),
   );
+
+  // Som side: kun det, der er relevant for siden (ingen forældrekontrol, offentlig person eller privatliv)
+  if (acting.kind === 'side') {
+    const writer = canPost(acting.role);
+    return (
+      <AccScreen title="Indstillinger" fallback="/profil">
+        <View style={s.as}>
+          <Avatar name={acting.name} path={acting.avatar_path} size="M" />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <T v="headingS" numberOfLines={1}>
+              {acting.name}
+            </T>
+            <T v="caption" c={color.textSecondary} numberOfLines={1}>
+              Side · du er {roleLabel(acting.role).toLowerCase()}
+            </T>
+          </View>
+        </View>
+
+        <Group title="Siden">
+          {writer && (
+            <SetRow icon="edit" title="Rediger side" hint="Billede, navn, kategori og beskrivelse" onPress={() => router.push({ pathname: '/sider/rediger', params: { id: acting.id } })} />
+          )}
+          <SetRow
+            icon="user"
+            title="Roller og adgang"
+            hint={acting.role === 'admin' ? 'Tilføj personer som admin, redaktør eller moderator' : 'Se hvem der står bag siden'}
+            onPress={() => router.push({ pathname: '/sider/roller', params: { id: acting.id } })}
+          />
+        </Group>
+
+        <Group title="Notifikationer">
+          <SetRow icon="bell" title="Notifikationer" hint="Push på telefonen, og hvad du vil have besked om" onPress={() => router.push('/indstillinger/notifikationer')} />
+        </Group>
+
+        <Group title="Sprog">
+          <SetRow icon="chat" title="Sprog og oversættelse" hint={`${languageByCode(language).native} · oversæt opslag og beskeder`} onPress={() => router.push('/indstillinger/sprog')} />
+        </Group>
+
+        <Group title="Om og jura">
+          <SetRow icon="info" title="Databehandleraftale" hint="For sider, grupper og virksomheder" onPress={() => router.push('/indstillinger/jura/databehandleraftale')} />
+          <SetRow icon="info" title="Privatlivspolitik" hint="Hvilke data vi behandler, og dine rettigheder" onPress={() => router.push('/indstillinger/jura/privatlivspolitik')} />
+        </Group>
+
+        <Button variant="secondary" block style={{ marginTop: 10 }} onPress={() => switchTo(null)}>
+          {`Skift til din personlige profil`}
+        </Button>
+      </AccScreen>
+    );
+  }
 
   return (
     <AccScreen title="Indstillinger" fallback="/profil">
@@ -104,6 +156,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 const s = StyleSheet.create({
+  as: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.bgSurface },
   group: { marginTop: 6 },
   list: { gap: 8 },
   logout: { alignSelf: 'flex-start', marginTop: 10 },

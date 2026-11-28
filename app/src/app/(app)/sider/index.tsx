@@ -8,6 +8,7 @@ import { TextField } from '@/components/TextField';
 import { listPages, type PageCard } from '@/lib/community';
 import { isUnread, latestPosts, seenTimes, type Latest } from '@/lib/moreActivity';
 import { useMe } from '@/lib/session';
+import { useUnderGuardian } from '@/lib/actingAs';
 import { color } from '@/theme/tokens';
 
 /** Sider: fulgte sider (og dem, du selv har oprettet) – prototypens Pages */
@@ -17,6 +18,7 @@ export default function Pages() {
   const [latest, setLatest] = useState<Record<string, Latest>>({});
   const [seen, setSeen] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
+  const child = useUnderGuardian(me.id);
 
   const load = useCallback(async () => {
     const mine = (await listPages()).filter((p) => p.i_follow || p.i_admin);
@@ -37,7 +39,12 @@ export default function Pages() {
   const count = shown.length;
 
   return (
-    <MoreScreen title="Sider" action={{ label: 'Opret side', onPress: () => router.push('/sider/ny') }}>
+    <MoreScreen title="Sider" action={child === false ? { label: 'Opret side', onPress: () => router.push('/sider/ny') } : undefined}>
+      {child && (
+        <T v="caption" c={color.textSecondary}>
+          Du kan ikke oprette sider, mens du er under forældrekontrol.
+        </T>
+      )}
       <T v="headingM" accessibilityRole="header">
         Fulgte sider
       </T>

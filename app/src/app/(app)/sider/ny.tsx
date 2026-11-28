@@ -7,7 +7,9 @@ import { T } from '@/components/T';
 import { TextField } from '@/components/TextField';
 import { uploadImage } from '@/lib/media';
 import { useMe } from '@/lib/session';
-import { loadMyPages, switchTo } from '@/lib/actingAs';
+import { loadMyPages, switchTo, useUnderGuardian } from '@/lib/actingAs';
+import { MintTile } from '@/components/CreateFlow';
+import { StyleSheet, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { color } from '@/theme/tokens';
 
@@ -32,6 +34,7 @@ export default function NewPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { choose, cropper } = useAvatarPicker(setPhoto);
+  const child = useUnderGuardian(me.id);
 
   const create = async () => {
     const n = name.trim();
@@ -59,11 +62,31 @@ export default function NewPage() {
         if (error.code !== '23505') throw error;
       }
       throw new Error('taget');
-    } catch {
-      setError('Siden kunne ikke oprettes. Prøv igen.');
+    } catch (e) {
+      setError(/forældrekontrol/.test(String((e as { message?: string })?.message)) ? 'Du kan ikke oprette en side, mens du er under forældrekontrol.' : 'Siden kunne ikke oprettes. Prøv igen.');
       setBusy(false);
     }
   };
+
+  // Under forældrekontrol: ingen sider (databasen afviser det også)
+  if (child) {
+    return (
+      <MoreScreen title="Opret side" fallback="/sider">
+        <View style={s.blocked}>
+          <MintTile icon="lock" size={48} />
+          <T v="titleL" style={s.center}>
+            Sider kræver, at du ikke er under forældrekontrol
+          </T>
+          <T v="bodyS" c={color.textSecondary} style={s.center}>
+            Du er tilknyttet en forælder, og derfor kan du ikke oprette sider eller få en rolle på en side. Spørg din forælder, hvis du har spørgsmål.
+          </T>
+          <Button variant="secondary" block onPress={() => (router.canGoBack() ? router.back() : router.replace('/sider'))}>
+            Tilbage
+          </Button>
+        </View>
+      </MoreScreen>
+    );
+  }
 
   return (
     <MoreScreen title="Opret side" fallback="/sider">
@@ -83,3 +106,8 @@ export default function NewPage() {
     </MoreScreen>
   );
 }
+
+const s = StyleSheet.create({
+  blocked: { alignItems: 'center', gap: 10, alignSelf: 'stretch', padding: 20, borderRadius: 24, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.bgSurface },
+  center: { textAlign: 'center' },
+});

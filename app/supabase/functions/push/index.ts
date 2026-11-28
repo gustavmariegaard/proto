@@ -78,6 +78,7 @@ const category: Record<string, string> = {
   note: 'andet',
   group_request: 'andet',
   event_invite: 'andet',
+  page_role: 'andet',
   message: 'beskeder',
   call: 'opkald',
   missed_call: 'opkald',
@@ -171,10 +172,19 @@ Deno.serve(async (req) => {
     cat = category[n.type] ?? 'andet';
     const actor = await nameOf(n.actor_id);
     if (n.type === 'note') body = 'Læsere har tilføjet kontekst til dit opslag';
+    else if (n.type === 'page_role') {
+      const { data: pg } = await supabase.from('pages').select('name, handle').eq('id', n.page_id).maybeSingle();
+      const role = n.detail === 'moderator' ? 'moderator' : n.detail === 'redaktoer' ? 'redaktør' : 'administrator';
+      body = `${actor?.name ?? 'Nogen'} tilføjede dig som ${role} på ${pg?.name ?? 'en side'}`;
+      if (pg?.handle) {
+        url = `/sider/${pg.handle}`;
+        tag = `n-page-${n.page_id}`;
+      }
+    }
     else if (texts[n.type]) body = `${actor?.name ?? 'Nogen'} ${texts[n.type]}`;
     else return json({ ignored: true });
-    url = n.post_id ? `/opslag/${n.post_id}` : n.type.startsWith('follow') || n.type === 'mention_bio' ? (actor ? `/bruger/${actor.username}` : '/notifikationer') : '/notifikationer';
-    tag = `n-${n.type}-${n.post_id ?? n.actor_id ?? ''}`;
+    if (n.type !== 'page_role') url = n.post_id ? `/opslag/${n.post_id}` : n.type.startsWith('follow') || n.type === 'mention_bio' ? (actor ? `/bruger/${actor.username}` : '/notifikationer') : '/notifikationer';
+    if (n.type !== 'page_role') tag = `n-${n.type}-${n.post_id ?? n.actor_id ?? ''}`;
   } else if (p.table === 'ring') {
     // Nogen ringer: kort levetid (et opkald, der er slut, skal ikke dukke op senere)
     const r = p.record;

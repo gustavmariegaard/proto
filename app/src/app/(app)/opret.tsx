@@ -1,3 +1,5 @@
+import { Button } from '@/components/Button';
+import { PageOnlyNotice } from '@/components/PageOnlyNotice';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView as ExpoVideoView } from 'expo-video';
@@ -14,7 +16,7 @@ import { noOutline, TextField } from '@/components/TextField';
 import { listEvents, listGroups } from '@/lib/community';
 import { imageSource, pickMedia, uploadImage, uploadVideo } from '@/lib/media';
 import { useMe } from '@/lib/session';
-import { useActingAs } from '@/lib/actingAs';
+import { canPost, useActingAs } from '@/lib/actingAs';
 import { supabase } from '@/lib/supabase';
 import { color, radius } from '@/theme/tokens';
 
@@ -38,11 +40,30 @@ const colOf = { gruppe: 'group_id', begivenhed: 'event_id', side: 'page_id' } as
  */
 export default function Create() {
   const me = useMe();
+  const { acting } = useActingAs(me.id);
+  const params = useLocalSearchParams<{ gruppe?: string; begivenhed?: string; side?: string }>();
+  // Moderator på siden, man bruger appen som: kan ikke skrive opslag som siden
+  if (acting.kind === 'side' && !canPost(acting.role) && !params.gruppe && !params.begivenhed) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', gap: 12, padding: 20, backgroundColor: color.bgApp }}>
+        <PageOnlyNotice icon="lock" title="Du er moderator på siden" text="Moderatorer kan bruge appen som siden og se følgere, men ikke skrive opslag. Spørg en administrator, hvis du skal kunne skrive." />
+        <Button variant="secondary" block onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+          Tilbage
+        </Button>
+      </View>
+    );
+  }
+  return <CreatePost />;
+}
+
+function CreatePost() {
+  const me = useMe();
   const params = useLocalSearchParams<{ gruppe?: string; begivenhed?: string; side?: string; deler?: string; sted?: string }>();
   const sharing = params.deler ?? null;
   // Bruger du appen som en side, skrives opslaget som siden (vises under Interesser)
   const { acting } = useActingAs(me.id);
-  const sideId = params.side ?? (acting.kind === 'side' && !params.gruppe && !params.begivenhed ? acting.id : undefined);
+  // Moderatorer kan ikke skrive som siden: så skrives opslaget som dig selv
+  const sideId = params.side ?? (acting.kind === 'side' && canPost(acting.role) && !params.gruppe && !params.begivenhed ? acting.id : undefined);
   const placeKind: PlaceKind | null = params.gruppe ? 'gruppe' : params.begivenhed ? 'begivenhed' : sideId ? 'side' : null;
   const [placeId, setPlaceId] = useState<string | null>(params.gruppe ?? params.begivenhed ?? sideId ?? null);
   useEffect(() => {

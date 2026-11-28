@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useActingAs, type MyPage } from '@/lib/actingAs';
+import { roleLabel, useActingAs, useUnderGuardian, type MyPage } from '@/lib/actingAs';
 import { useMe } from '@/lib/session';
 import { fmtNumber } from '@/lib/time';
 import { color, radius } from '@/theme/tokens';
@@ -34,6 +34,7 @@ export function AccountSwitcher({ open, onClose, stay = false }: { open: boolean
 export function AccountList({ onPicked, onCreate }: { onPicked?: () => void; onCreate?: () => void }) {
   const me = useMe();
   const { acting, pages, switchTo } = useActingAs(me.id);
+  const child = useUnderGuardian(me.id);
   const pick = async (p: MyPage | null) => {
     await switchTo(p);
     onPicked?.();
@@ -48,10 +49,11 @@ export function AccountList({ onPicked, onCreate }: { onPicked?: () => void; onC
           name={p.name}
           path={p.avatar_path}
           page
-          hint={`@${p.handle} · Side · ${fmtNumber(p.followers)} ${p.followers === 1 ? 'følger' : 'følgere'}`}
+          hint={`@${p.handle} · ${p.role === 'admin' ? 'Side' : roleLabel(p.role)} · ${fmtNumber(p.followers)} ${p.followers === 1 ? 'følger' : 'følgere'}`}
           onPress={() => pick(p)}
         />
       ))}
+      {child === false && (
       <Pressable
         accessibilityRole="link"
         onPress={() => {
@@ -70,6 +72,12 @@ export function AccountList({ onPicked, onCreate }: { onPicked?: () => void; onC
           </T>
         </View>
       </Pressable>
+      )}
+      {child && (
+        <T v="caption" c={color.textSecondary} style={{ paddingHorizontal: 4 }}>
+          Du kan ikke oprette sider, mens du er under forældrekontrol.
+        </T>
+      )}
     </View>
   );
 }

@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { MintTile } from '@/components/CreateFlow';
 import { Icon } from '@/components/Icon';
 import { usePush } from '@/lib/webPush';
+import { roleLabel } from '@/lib/actingAs';
 import { T } from '@/components/T';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -40,6 +41,8 @@ function sentence(n: Row, requestOpen: boolean, accepted: boolean) {
       return `${who} taggede dig i et opslag.`;
     case 'mention_bio':
       return `${who} taggede dig i sin bio.`;
+    case 'page_role':
+      return `${who} tilføjede dig som ${roleLabel(n.detail).toLowerCase()} på ${n.page?.name ?? 'en side'}.`;
   }
 }
 
@@ -68,17 +71,15 @@ export default function Notifications() {
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    const [{ data }, { data: req }] = await Promise.all([
-      supabase
-        .from('notifications')
-        .select(
-          'id, type, post_id, group_id, event_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(id, username, name, avatar_path), event:events(title), group:groups(name)',
-        )
-        .neq('type', 'message')
-        .order('created_at', { ascending: false })
-        .limit(100),
+    const base = 'id, type, post_id, group_id, event_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(id, username, name, avatar_path), event:events(title), group:groups(name)';
+    const query = (cols: string) => supabase.from('notifications').select(cols).neq('type', 'message').order('created_at', { ascending: false }).limit(100);
+    const [res, { data: req }] = await Promise.all([
+      // Med side og rolle ("X tilføjede dig som redaktør på Siden")
+      query(`${base}, detail, page:pages(name, handle)`),
       supabase.from('follows').select('follower_id').eq('followee_id', me.id).eq('status', 'pending'),
     ]);
+    // Databasen kender endnu ikke sider på notifikationer: hent uden
+    const data = res.error ? (await query(base)).data : res.data;
     const list = (data ?? []) as unknown as Row[];
     setRows(list);
     setFresh((prev) => new Set([...prev, ...list.filter((n) => !n.read_at).map((n) => n.id)]));
@@ -113,6 +114,7 @@ export default function Notifications() {
     });
     if (n.type === 'group_request' && n.group_id) router.push(`/grupper/${n.group_id}/medlemmer`);
     else if (n.type === 'event_invite' && n.event_id) router.push(`/begivenheder/${n.event_id}`);
+    else if (n.type === 'page_role' && n.page?.handle) router.push(`/sider/${n.page.handle}`);
     else if (n.post_id) router.push(`/opslag/${n.post_id}`);
     else if (n.actor) router.push(`/bruger/${n.actor.username}`);
   };

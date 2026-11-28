@@ -78,10 +78,13 @@ export type Message = { id: string; conversation_id: string; sender_id: string; 
 
 export type NotificationRow = {
   id: string;
-  type: 'follow' | 'follow_request' | 'like' | 'comment' | 'note' | 'message' | 'group_request' | 'event_invite' | 'mention' | 'mention_bio';
+  type: 'follow' | 'follow_request' | 'like' | 'comment' | 'note' | 'message' | 'group_request' | 'event_invite' | 'mention' | 'mention_bio' | 'page_role';
   post_id: string | null;
   group_id?: string | null;
   event_id?: string | null;
+  /** page_role: rollen (admin, redaktoer, moderator) */
+  detail?: string | null;
+  page?: { name: string; handle: string } | null;
   created_at: string;
   read_at: string | null;
   actor: Pick<Profile, 'id' | 'username' | 'name' | 'avatar_path'> | null;
