@@ -18,6 +18,7 @@ import { NoteBox } from './NoteBox';
 import { PostMenu } from './PostMenu';
 import { PublicBadge } from './PublicBadge';
 import { SharedPost } from './SharedPost';
+import { explainPost } from '@/lib/why';
 import { StanceBar } from './StanceBar';
 import { VideoView } from './VideoView';
 import { MentionText } from './MentionText';
@@ -93,7 +94,13 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
   const openMedia = () => router.push(`/medie/${post.id}`);
   const profile = () => router.push(`/bruger/${post.author_username}`);
 
-  const why = mine
+  // Forklaringen hentes, når menuen åbnes (ud fra hvem du følger, dine interesser og dit netværk)
+  const [whyText, setWhyText] = useState<string | null>(null);
+  useEffect(() => {
+    if (menu && !whyText) explainPost(post, me.id).then(setWhyText).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menu]);
+  const whyFallback = mine
     ? 'Det er dit eget opslag.'
     : post.group_name
       ? `Du er medlem af gruppen ${post.group_name}.`
@@ -255,7 +262,7 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
       <PostMenu
         open={menu}
         onClose={() => setMenu(false)}
-        why={why}
+        why={whyText ?? whyFallback}
         mine={mine}
         onHide={() => {
           hidePost(post.id, me.id);

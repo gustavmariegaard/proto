@@ -18,9 +18,9 @@ import { color, shadow, TAB_SPACE } from '@/theme/tokens';
 
 const PAGE = 20;
 type Feed = 'venner' | 'interesser';
-/** Brugere/Interesser-vælgeren: 52 høj + 8 luft under (prototypens .home__switch) */
+/** Profiler/Sider-vælgeren: 52 høj + 8 luft under (prototypens .home__switch) */
 /**
- * Brugere/Interesser: 8 px luft over, 40 px kontakt, 4 px under.
+ * Profiler/Sider: 8 px luft over, 40 px kontakt, 4 px under.
  * Indholdet ligger over topbaren, så skyggen aldrig skæres af. Ved rul toner kontakten ud med et lille løft.
  */
 const SWITCH_H = 52;
@@ -172,7 +172,7 @@ export default function Home() {
   return (
     <View style={s.root}>
       <TopBar />
-      {/* Over topbaren (z-index), så skyggen om Brugere/Interesser aldrig skæres af */}
+      {/* Over topbaren (z-index), så skyggen om Profiler/Sider aldrig skæres af */}
       <View style={{ flex: 1, zIndex: 11 }}>
         <FlatList
           data={posts ?? []}
@@ -208,10 +208,10 @@ export default function Home() {
           ]}
         >
           {asPage ? (
-            // Som side er der kun Interesser
+            // Som side er der kun Sider
             <Glass style={s.asPage}>
               <View style={s.asPageIn} accessibilityRole="header">
-                <T v="label">Interesser</T>
+                <T v="label">Sider</T>
               </View>
             </Glass>
           ) : (
@@ -221,8 +221,8 @@ export default function Home() {
               value={feed}
               onChange={switchFeed}
               options={[
-                { value: 'venner', label: 'Brugere' },
-                { value: 'interesser', label: 'Interesser' },
+                { value: 'venner', label: 'Profiler' },
+                { value: 'interesser', label: 'Sider' },
               ]}
             />
           )}
@@ -233,7 +233,7 @@ export default function Home() {
 }
 
 const s = StyleSheet.create({
-  // Samme skygge som Brugere/Interesser, så den skiller sig fra baggrunden
+  // Samme skygge som Profiler/Sider, så den skiller sig fra baggrunden
   asPage: { height: 40, borderRadius: 999, ...shadow.tabbar, shadowOffset: { width: 0, height: 0 }, shadowRadius: 12 },
   asPageIn: { height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14 },
   root: { flex: 1, backgroundColor: color.bgApp },

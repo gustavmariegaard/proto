@@ -50,8 +50,8 @@ export function PostMenu({ open, onClose, why, mine = false, onHide, onReport, o
 
   const rows: Row[] = [
     { icon: 'info', label: whyTitle, onPress: () => setStep('why'), next: true },
-    ...(!mine ? [{ icon: 'eye-off' as const, label: 'Ikke interesseret', hint: `Du ser færre ${noun === 'flick' ? 'flicks' : 'opslag'} som dette`, onPress: run(onHide) }] : []),
     ...(onNotes ? [{ icon: 'note' as const, label: 'Fællesskabsnoter', hint: 'Se eller skriv en note med kontekst', onPress: run(onNotes), next: true }] : []),
+    ...(!mine ? [{ icon: 'eye-off' as const, label: 'Ikke interesseret', hint: `Du ser færre ${noun === 'flick' ? 'flicks' : 'opslag'} som dette`, onPress: run(onHide) }] : []),
     ...(!mine && onMute ? [{ icon: 'mute' as const, label: `Skjul ${muteName ?? 'afsender'} i debatten`, hint: 'Du kan altid fortryde i Indstillinger', onPress: run(onMute) }] : []),
   ];
   const danger: Row | null =

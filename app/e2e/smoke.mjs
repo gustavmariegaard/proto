@@ -66,10 +66,11 @@ await check('Log ind', async () => {
   }
   await see('Hej fra Bo');
 });
-await check('Hjem: Interesser', async () => {
-  await page.getByRole('tab', { name: 'Interesser' }).first().click();
+await check('Hjem: Sider', async () => {
+  const sw = page.getByRole('tablist', { name: 'Vis opslag fra' });
+  await sw.getByRole('tab', { name: 'Sider' }).click();
   await page.waitForTimeout(1000);
-  await page.getByRole('tab', { name: 'Brugere' }).first().click();
+  await sw.getByRole('tab', { name: 'Profiler' }).click();
 });
 await check('Kommentarer på et opslag', async () => {
   await go(`/opslag/${creds.postId}?kommentarer=1`);
