@@ -20,7 +20,8 @@ jobs:
   # Test før udgivelse: en midlertidig database med testdata, alle databasetests og en røgtest,
   # der klikker appens vigtigste skærme igennem i en telefonstørrelse. Fejler noget, udgives intet.
   test:
-    runs-on: ubuntu-latest
+    # Fast version: browserværktøjet (Playwright) understøtter ikke altid den nyeste Ubuntu
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
