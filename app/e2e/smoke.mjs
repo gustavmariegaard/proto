@@ -88,8 +88,10 @@ await check('Menuen lukker ved fanetryk', async () => {
 await check('Rediger interesser fra debatten', async () => {
   await page.getByRole('button', { name: 'Rediger interesser' }).first().click();
   await see('Dine interesser');
-  await page.keyboard.press('Escape');
-  await go('/debat');
+  // Luk arket ved at trykke på baggrunden over det
+  await page.mouse.click(195, 20);
+  await page.waitForTimeout(800);
+  if (await page.getByText('Dine interesser').count()) throw new Error('arket lukkede ikke');
 });
 await check('Debat: Følger', async () => {
   await go('/debat');
