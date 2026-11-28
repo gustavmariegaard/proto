@@ -17,6 +17,58 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Test før udgivelse: en midlertidig database med testdata, alle databasetests og en røgtest,
+  # der klikker appens vigtigste skærme igennem i en telefonstørrelse. Fejler noget, udgives intet.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app-src/app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: app
+          path: app-src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app-src/app/package-lock.json
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: Start testdatabase
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit
+      - name: Testdatabasen må ikke kalde den rigtige push-funktion
+        run: docker exec -i supabase_db_app psql -U postgres -d postgres -c "update public.push_config set function_url = 'http://127.0.0.1:9/'"
+      - name: Databasetests
+        run: for f in supabase/tests/*.test.mjs; do echo "== $f"; node "$f" || exit 1; done
+      - name: Testdata
+        run: node e2e/setup.mjs
+      - name: Byg appen mod testdatabasen
+        run: |
+          node e2e/env.mjs >> "$GITHUB_ENV"
+          set -a; eval "$(node e2e/env.mjs)"; set +a
+          npx expo export --platform web --output-dir /tmp/e2e-dist
+      - name: Installer browser
+        run: |
+          npm i --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Røgtest
+        run: |
+          npx -y serve@14 -s /tmp/e2e-dist -l 8081 > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8081/log-ind > /dev/null && break; sleep 1; done
+          E2E_URL=http://localhost:8081 node e2e/smoke.mjs
+      - name: Skærmbilleder af fejl
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: roegtest-fejl
+          path: app-src/app/e2e/screens/
+          if-no-files-found: ignore
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -64,7 +116,7 @@ jobs:
           path: dist
 
   deploy:
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
