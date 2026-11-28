@@ -36,6 +36,8 @@ export default function PageRoles() {
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Member | null>(null);
+  const [invited, setInvited] = useState<Member[]>([]);
+  const [toast, setToast] = useState('');
 
   const load = useCallback(async () => {
     const [{ data: p }, { data: m }] = await Promise.all([
@@ -44,7 +46,24 @@ export default function PageRoles() {
     ]);
     setPage(p as typeof page);
     setMembers((m ?? []) as Member[]);
+    // Ventende invitationer (kun synlige for administratorer)
+    const { data: inv } = await supabase.rpc('page_pending_invites', { page: id });
+    setInvited((inv ?? []) as Member[]);
   }, [id]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const withdraw = async (m: Member) => {
+    setInvited((l) => l.filter((x) => x.user_id !== m.user_id));
+    const { error: e } = await supabase.from('page_invites').delete().eq('page_id', id).eq('user_id', m.user_id);
+    if (e) {
+      setError('Invitationen kunne ikke trækkes tilbage. Prøv igen.');
+      load();
+    } else setToast(`Invitationen til ${m.name.split(' ')[0]} er trukket tilbage`);
+  };
   useEffect(() => {
     load();
   }, [load]);
@@ -79,7 +98,7 @@ export default function PageRoles() {
 
       {isAdmin ? (
         <Button variant="accent" icon="user-plus" block onPress={() => setAdding(true)}>
-          Tilføj person
+          Invitér person
         </Button>
       ) : (
         page?.my_role && (
@@ -127,6 +146,33 @@ export default function PageRoles() {
           );
         })}
       </View>
+      {isAdmin && invited.length > 0 && (
+        <>
+          <T v="headingS" accessibilityRole="header" style={{ marginTop: 4 }}>
+            Inviteret
+          </T>
+          <View style={s.list}>
+            {invited.map((m, i) => (
+              <View key={m.user_id} style={[s.row, i > 0 && s.rowLine]} accessibilityLabel={`${m.name}, inviteret som ${roleLabel(m.role)}. Venter på svar`}>
+                <Avatar name={m.name} path={m.avatar_path} />
+                <View style={parts.choiceText}>
+                  <T v="label" numberOfLines={1}>
+                    {m.name}
+                  </T>
+                  <T v="caption" c={color.textSecondary} numberOfLines={1}>
+                    Venter på svar · {roleLabel(m.role)}
+                  </T>
+                </View>
+                <Pressable accessibilityRole="button" onPress={() => withdraw(m)} hitSlop={8} style={s.withdraw}>
+                  <T v="captionStrong" style={{ textDecorationLine: 'underline' }}>
+                    Træk tilbage
+                  </T>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
       {!!error && (
         <T v="bodyS" c={color.danger} accessibilityLiveRegion="polite">
           {error}
@@ -155,8 +201,9 @@ export default function PageRoles() {
         pageId={id}
         existing={(members ?? []).map((m) => m.user_id)}
         onClose={() => setAdding(false)}
-        onAdded={() => {
+        onAdded={(name) => {
           setAdding(false);
+          setToast(`Invitation sendt til ${name}. ${name} skal godkende den.`);
           load();
         }}
       />
@@ -174,6 +221,13 @@ export default function PageRoles() {
         }}
         onLeave={leave}
       />
+      {!!toast && (
+        <View style={s.toast} accessibilityRole="alert">
+          <T v="captionStrong" c={color.textOnAction}>
+            {toast}
+          </T>
+        </View>
+      )}
     </MoreScreen>
   );
 }
@@ -199,7 +253,7 @@ function RolePicker({ value, onChange }: { value: PageRole; onChange: (r: PageRo
 }
 
 /** Tilføj person: søg på navn eller brugernavn, vælg personen, vælg rolle */
-function AddSheet({ open, pageId, existing, onClose, onAdded }: { open: boolean; pageId: string; existing: string[]; onClose: () => void; onAdded: () => void }) {
+function AddSheet({ open, pageId, existing, onClose, onAdded }: { open: boolean; pageId: string; existing: string[]; onClose: () => void; onAdded: (name: string) => void }) {
   const me = useMe();
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState<Person[]>([]);
@@ -238,13 +292,13 @@ function AddSheet({ open, pageId, existing, onClose, onAdded }: { open: boolean;
     setError('');
     const { error: e } = await supabase.rpc('add_page_member', { page: pageId, username: picked.username, role });
     setBusy(false);
-    if (e) return setError(say(e, 'Personen kunne ikke tilføjes. Prøv igen.'));
-    onAdded();
+    if (e) return setError(say(e, 'Invitationen kunne ikke sendes. Prøv igen.'));
+    onAdded(picked.name.split(' ')[0]);
   };
 
   const list = people.filter((p) => !existing.includes(p.id));
   return (
-    <Sheet open={open} onClose={onClose} title={picked ? `Rolle for ${picked.name.split(' ')[0]}` : 'Tilføj person'} dim initialSize={picked ? 'auto' : 'full'}>
+    <Sheet open={open} onClose={onClose} title={picked ? `Rolle for ${picked.name.split(' ')[0]}` : 'Invitér person'} dim initialSize={picked ? 'auto' : 'full'}>
       <View style={s.sheet}>
         {picked ? (
           <>
@@ -269,7 +323,7 @@ function AddSheet({ open, pageId, existing, onClose, onAdded }: { open: boolean;
               </T>
             )}
             <Button block loading={busy} onPress={add}>
-              {`Tilføj som ${roleLabel(role).toLowerCase()}`}
+              {`Invitér som ${roleLabel(role).toLowerCase()}`}
             </Button>
           </>
         ) : (
@@ -410,6 +464,8 @@ function MemberSheet({
 }
 
 const s = StyleSheet.create({
+  withdraw: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 4 },
+  toast: { alignSelf: 'center', marginTop: 8, paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: color.ink900 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch' },
   note: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch', padding: 12, borderRadius: radius.lg, backgroundColor: color.bgSurface, borderWidth: 1, borderColor: color.borderDefault },
   list: { alignSelf: 'stretch', borderWidth: 1, borderColor: color.borderDefault, borderRadius: radius.xl, backgroundColor: color.bgSurface, overflow: 'hidden' },

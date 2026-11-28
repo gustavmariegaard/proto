@@ -34,7 +34,32 @@ export type CallState = {
   remote: MediaStream | null;
   remoteVideo: boolean;
   endReason: EndReason | null;
+  /** Højttaler (høj lyd) eller "ved øret" (lav lyd) */
+  speaker: boolean;
+  /** Du har sat opkaldet på hold (begge veje er stille) */
+  held: boolean;
+  /** Den andens tilstand (sendes over signal-kanalen) */
+  remoteMuted: boolean;
+  remoteHeld: boolean;
+  remoteCameraOff: boolean;
+  /** Mange tabte pakker lige nu */
+  poor: boolean;
+  /** Opkaldet er gjort lille (en pille øverst), så man kan bruge appen imens */
+  minimized: boolean;
+  /** Kort besked på skærmen, fx "Styr lyden med telefonens knapper" */
+  hint: string | null;
 };
+
+const fresh = {
+  speaker: true,
+  held: false,
+  remoteMuted: false,
+  remoteHeld: false,
+  remoteCameraOff: false,
+  poor: false,
+  minimized: false,
+  hint: null,
+} as const;
 
 export const callsSupported = () => Platform.OS === 'web' && typeof window !== 'undefined' && !!window.RTCPeerConnection && !!navigator.mediaDevices?.getUserMedia;
 
@@ -173,7 +198,11 @@ function makePeer(local: MediaStream) {
   };
   conn.onconnectionstatechange = () => {
     if (!state) return;
-    if (conn.connectionState === 'connected' && state.status !== 'active') patch({ status: 'active', startedAt: Date.now() });
+    if (conn.connectionState === 'connected' && state.status !== 'active') {
+      patch({ status: 'active', startedAt: Date.now() });
+      sendState();
+      watchQuality(conn);
+    }
     if (conn.connectionState === 'failed') finish('failed');
   };
   return conn;
@@ -208,7 +237,8 @@ function joinCall(id: string) {
       send('offer', { sdp: offer });
     })
     .on('broadcast', { event: 'offer' }, async ({ payload }) => {
-      if (!state || state.role !== 'callee' || !pc) return;
+      // Første tilbud kommer fra den, der ringer. Senere tilbud (fx når video slås til) kan komme fra begge.
+      if (!state || !pc || (state.role !== 'callee' && state.status !== 'active')) return;
       await pc.setRemoteDescription(payload.sdp);
       await flushIce();
       const answer = await pc.createAnswer();
@@ -221,6 +251,10 @@ function joinCall(id: string) {
       await flushIce();
     })
     .on('broadcast', { event: 'ice' }, ({ payload }) => addIce(payload.candidate))
+    .on('broadcast', { event: 'state' }, ({ payload }) => {
+      if (!state) return;
+      patch({ remoteMuted: !!payload.muted, remoteHeld: !!payload.held, remoteCameraOff: !!payload.cameraOff });
+    })
     .on('broadcast', { event: 'decline' }, () => finish('declined', false))
     .on('broadcast', { event: 'busy' }, () => finish('busy', false))
     .on('broadcast', { event: 'hangup' }, () => finish(state?.role === 'callee' && state.status === 'ringing-in' ? 'cancelled' : 'remote-hangup', false))
@@ -264,6 +298,7 @@ export async function startCall(peer: Peer, conversationId: string, video: boole
     remote: null,
     remoteVideo: false,
     endReason: null,
+    ...fresh,
   };
   if (!callsSupported()) {
     set({ ...base, status: 'ended', endReason: 'unsupported' });
@@ -355,6 +390,7 @@ export function listenForCalls(self: Peer) {
       remote: null,
       remoteVideo: false,
       endReason: null,
+      ...fresh,
     });
     await joinCall(id);
     tone = playTone('ring');
@@ -408,18 +444,63 @@ export function hangUp() {
   finish(state.status === 'calling' ? 'cancelled' : 'hangup');
 }
 
-export function toggleMute() {
-  if (!state?.local) return;
-  const muted = !state.muted;
-  state.local.getAudioTracks().forEach((t) => (t.enabled = !muted));
-  patch({ muted });
+/** Fortæl den anden, om du har slået lyden fra, sat på hold eller slukket kameraet */
+function sendState() {
+  if (!state) return;
+  send('state', { muted: state.muted, held: state.held, cameraOff: state.cameraOff || !state.video });
 }
 
-export function toggleCamera() {
+/** Mikrofon og kamera følger lydløs, hold og kamera-knappen */
+function applyTracks() {
   if (!state?.local) return;
-  const off = !state.cameraOff;
-  state.local.getVideoTracks().forEach((t) => (t.enabled = !off));
-  patch({ cameraOff: off });
+  const { muted, held, cameraOff } = state;
+  state.local.getAudioTracks().forEach((t) => (t.enabled = !muted && !held));
+  state.local.getVideoTracks().forEach((t) => (t.enabled = !cameraOff && !held));
+  applyOutput();
+}
+
+export function toggleMute() {
+  if (!state?.local) return;
+  patch({ muted: !state.muted });
+  applyTracks();
+  sendState();
+}
+
+/** Sæt på hold: ingen lyd eller billede nogen af vejene, og den anden ser "på hold" */
+export function toggleHold() {
+  if (!state || state.status !== 'active') return;
+  patch({ held: !state.held });
+  applyTracks();
+  sendState();
+}
+
+/** Kamera til/fra. Er det et lydopkald, slås video til (og forbindelsen forhandles på ny). */
+export async function toggleCamera() {
+  if (!state?.local) return;
+  if (state.video && state.local.getVideoTracks().length) {
+    patch({ cameraOff: !state.cameraOff });
+    applyTracks();
+    sendState();
+    return;
+  }
+  // Fra lyd til video
+  try {
+    const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: state.facing, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    const track = cam.getVideoTracks()[0];
+    if (!track || !state?.local || !pc) return track?.stop();
+    state.local.addTrack(track);
+    pc.addTrack(track, state.local);
+    patch({ video: true, cameraOff: false, local: new MediaStream(state.local.getTracks()) });
+    applyTracks();
+    if (state.status === 'active') {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      send('offer', { sdp: offer });
+    }
+    sendState();
+  } catch {
+    showHint('Giv adgang til kameraet for at slå video til');
+  }
 }
 
 /** Skift mellem kameraet foran og bagpå (telefon) */
@@ -427,18 +508,120 @@ export async function flipCamera() {
   if (!state?.local || !state.video) return;
   const facing = state.facing === 'user' ? 'environment' : 'user';
   try {
-    const fresh = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } });
-    const track = fresh.getVideoTracks()[0];
-    if (!track) return;
-    const sender = pc?.getSenders().find((s) => s.track?.kind === 'video');
+    const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } });
+    const track = cam.getVideoTracks()[0];
+    if (!track || !state?.local) return;
+    const sender = pc?.getSenders().find((x) => x.track?.kind === 'video');
     await sender?.replaceTrack(track);
     const old = state.local.getVideoTracks()[0];
     old?.stop();
     if (old) state.local.removeTrack(old);
     state.local.addTrack(track);
-    track.enabled = !state.cameraOff;
     patch({ facing, local: new MediaStream(state.local.getTracks()) });
+    applyTracks();
+  } catch {
+    showHint('Kameraet kunne ikke skiftes');
+  }
+}
+
+/* ---------- Lyd ud: højttaler eller "ved øret" ---------- */
+
+let remoteEl: HTMLMediaElement | null = null;
+/** Opkaldsskærmen fortæller, hvilket element der afspiller den andens lyd */
+export function registerRemoteEl(el: HTMLMediaElement | null) {
+  remoteEl = el;
+  applyOutput();
+}
+
+function applyOutput() {
+  const el = remoteEl;
+  if (!el || !state) return;
+  // På hold hører man ikke den anden
+  el.muted = state.held;
+  try {
+    el.volume = state.speaker ? 1 : 0.35;
   } catch {}
+}
+
+/**
+ * Højttaler til/fra. Kan browseren vælge lydudgang (setSinkId), skiftes der mellem udgange;
+ * ellers styres lydstyrken. Kan ingen af delene (fx iPhone), vises en kort besked i stedet.
+ */
+export async function toggleSpeaker() {
+  if (!state) return;
+  const speaker = !state.speaker;
+  const el = remoteEl as (HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> }) | null;
+  let ok = false;
+  try {
+    if (el?.setSinkId && navigator.mediaDevices?.enumerateDevices) {
+      const outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput');
+      if (outs.length > 1) {
+        const loud = outs.find((d) => /speaker|højttaler|built-in speaker/i.test(d.label)) ?? outs.find((d) => d.deviceId !== 'default') ?? outs[0];
+        const quiet = outs.find((d) => /earpiece|receiver|øre/i.test(d.label)) ?? outs.find((d) => d.deviceId === 'default') ?? outs[0];
+        await el.setSinkId((speaker ? loud : quiet).deviceId);
+        ok = true;
+      }
+    }
+  } catch {}
+  if (!ok && el) {
+    // Lydstyrke som "ved øret" / højttaler. iPhone tillader ikke at ændre den fra en side.
+    const want = speaker ? 1 : 0.35;
+    try {
+      el.volume = want;
+    } catch {}
+    ok = Math.abs(el.volume - want) < 0.01;
+  }
+  if (!ok) return showHint('Styr lyden med telefonens knapper');
+  patch({ speaker });
+  applyOutput();
+}
+
+let hintTimer: ReturnType<typeof setTimeout> | null = null;
+function showHint(text: string) {
+  patch({ hint: text });
+  if (hintTimer) clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => patch({ hint: null }), 2600);
+}
+
+/* ---------- Forbindelsens kvalitet ---------- */
+
+let qualityTimer: ReturnType<typeof setInterval> | null = null;
+function watchQuality(conn: RTCPeerConnection) {
+  if (qualityTimer) clearInterval(qualityTimer);
+  let last = { lost: 0, got: 0 };
+  qualityTimer = setInterval(async () => {
+    if (!state || state.status !== 'active' || pc !== conn) {
+      if (qualityTimer) clearInterval(qualityTimer);
+      qualityTimer = null;
+      return;
+    }
+    try {
+      const stats = await conn.getStats();
+      let lost = 0;
+      let got = 0;
+      let rtt = 0;
+      stats.forEach((r: any) => {
+        if (r.type === 'inbound-rtp' && r.kind === 'audio') {
+          lost += r.packetsLost ?? 0;
+          got += r.packetsReceived ?? 0;
+        }
+        if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.currentRoundTripTime) rtt = r.currentRoundTripTime;
+      });
+      const dl = lost - last.lost;
+      const dg = got - last.got;
+      last = { lost, got };
+      const loss = dg + dl > 0 ? dl / (dg + dl) : 0;
+      const poor = loss > 0.08 || rtt > 0.6;
+      if (poor !== state.poor) patch({ poor });
+    } catch {}
+  }, 3000);
+}
+
+/* ---------- Lille / stor ---------- */
+
+/** Gør opkaldet lille (pille øverst), så man kan bruge appen imens, eller stort igen */
+export function setMinimized(minimized: boolean) {
+  if (state && state.status !== 'ended') patch({ minimized });
 }
 
 /** Luk opkaldsskærmen efter "Opkaldet er slut" */
@@ -452,6 +635,8 @@ function finish(reason: EndReason, _notify = true, quiet = false) {
   if (!state || state.status === 'ended') return;
   clearTimers();
   stopTone();
+  if (qualityTimer) clearInterval(qualityTimer);
+  qualityTimer = null;
   const s = state;
   const seconds = s.startedAt ? Math.round((Date.now() - s.startedAt) / 1000) : 0;
   pc?.getSenders().forEach((x) => x.track?.stop());
@@ -474,7 +659,7 @@ function finish(reason: EndReason, _notify = true, quiet = false) {
   }
 
   if (quiet) return set(null);
-  set({ ...s, status: 'ended', endReason: reason, local: null, remote: null });
+  set({ ...s, status: 'ended', endReason: reason, local: null, remote: null, minimized: false, hint: null });
   // Skærmen "Opkaldet er slut" lukker af sig selv
   const id = s.id;
   setTimeout(() => {

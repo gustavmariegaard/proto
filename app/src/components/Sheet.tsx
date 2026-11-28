@@ -1,10 +1,44 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, shadow } from '@/theme/tokens';
 import { T } from './T';
 
 type Size = 'half' | 'full' | 'auto';
+
+/**
+ * Web: den synlige del af skærmen (uden tastaturet). På iPhone dækker tastaturet bunden og
+ * siden skubbes op, så arket lægges præcis i det synlige område og bliver over tastaturet.
+ */
+function useVisualViewport(active: boolean) {
+  const [vv, setVv] = useState<{ top: number; height: number; keyboard: number } | null>(null);
+  useEffect(() => {
+    if (!active || Platform.OS !== 'web' || typeof window === 'undefined' || !window.visualViewport) return;
+    const v = window.visualViewport;
+    const update = () => {
+      const keyboard = Math.max(0, window.innerHeight - v.height - v.offsetTop);
+      setVv({ top: v.offsetTop, height: v.height, keyboard });
+    };
+    update();
+    v.addEventListener('resize', update);
+    v.addEventListener('scroll', update);
+    return () => {
+      v.removeEventListener('resize', update);
+      v.removeEventListener('scroll', update);
+      setVv(null);
+    };
+  }, [active]);
+  return vv;
+}
+
+/**
+ * Den mørke hinde. På web som en gradient (ikke baggrundsfarve): Safari farver ellers
+ * browserens top og bund efter faste elementer i kanten, og så bliver de sorte.
+ */
+const dimStyle = (opacity: number) =>
+  Platform.OS === 'web'
+    ? ({ backgroundImage: `linear-gradient(rgba(10,10,10,${opacity}), rgba(10,10,10,${opacity}))` } as object)
+    : { backgroundColor: `rgba(10,10,10,${opacity})` };
 
 type Props = {
   open: boolean;
@@ -87,14 +121,20 @@ export function Sheet({
     }),
   ).current;
 
-  const full = H - insets.top - 26;
-  const height = size === 'half' ? Math.min(halfHeight + insets.bottom, H * halfMax) : size === 'full' ? full : undefined;
+  const vv = useVisualViewport(open);
+  // Tastaturet er åbent (web): arket fylder det synlige område over tastaturet, så man kan se, hvad man skriver
+  const typing = !!vv && vv.keyboard > 80;
+  const visibleH = vv ? vv.height : H;
+  const full = visibleH - (typing ? 12 : insets.top + 26);
+  const shown: Size = typing && size === 'half' ? 'full' : size;
+  const height = shown === 'half' ? Math.min(halfHeight + insets.bottom, H * halfMax) : shown === 'full' ? full : undefined;
   const translateY = Animated.add(drag, slide.interpolate({ inputRange: [0, 1], outputRange: [0, H] }));
 
   return (
     <Modal visible={open} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View style={s.layer}>
-        <Pressable style={[StyleSheet.absoluteFill, dim && { backgroundColor: `rgba(10,10,10,${dimOpacity})` }]} onPress={onClose} accessibilityLabel="Luk" />
+      <View style={[s.layer, vv && { position: 'absolute', left: 0, right: 0, top: vv.top, height: vv.height }]}>
+        <Pressable style={[StyleSheet.absoluteFill, dim && dimStyle(dimOpacity)]} onPress={onClose} accessibilityLabel="Luk" />
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={Platform.OS === 'ios'} style={s.avoid} pointerEvents="box-none">
         <Animated.View
           accessibilityViewIsModal
           style={[s.sheet, { height, maxHeight: full, transform: [{ translateY }] }]}
@@ -114,17 +154,18 @@ export function Sheet({
           )}
           {scroll ? (
             <ScrollView
-              style={size === 'auto' ? s.bodyAuto : s.body}
-              contentContainerStyle={!footer && size === 'auto' ? { paddingBottom: insets.bottom } : undefined}
+              style={shown === 'auto' ? s.bodyAuto : s.body}
+              contentContainerStyle={!footer && shown === 'auto' ? { paddingBottom: typing ? 12 : insets.bottom } : undefined}
               keyboardShouldPersistTaps="handled"
             >
               {children}
             </ScrollView>
           ) : (
-            <View style={size === 'auto' ? s.bodyAuto : s.body}>{children}</View>
+            <View style={shown === 'auto' ? s.bodyAuto : s.body}>{children}</View>
           )}
-          {footer && <View style={[s.footer, { paddingBottom: Math.max(30, insets.bottom + 8) }]}>{footer}</View>}
+          {footer && <View style={[s.footer, { paddingBottom: typing ? 10 : Math.max(30, insets.bottom + 8) }]}>{footer}</View>}
         </Animated.View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -132,6 +173,7 @@ export function Sheet({
 
 const s = StyleSheet.create({
   layer: { flex: 1, justifyContent: 'flex-end', overflow: 'hidden' },
+  avoid: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: color.bgSurface,
     borderTopLeftRadius: 24,

@@ -7,7 +7,9 @@ import { PageHeader } from '@/components/PageHeader';
 import { MintTile } from '@/components/CreateFlow';
 import { Icon } from '@/components/Icon';
 import { usePush } from '@/lib/webPush';
-import { roleLabel } from '@/lib/actingAs';
+import { loadMyPages, roleLabel } from '@/lib/actingAs';
+import { SmallButton } from '@/components/SmallButton';
+import { follow } from '@/lib/profiles';
 import { T } from '@/components/T';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -17,9 +19,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Row = NotificationRow & { event?: { title: string } | null; group?: { name: string } | null };
 
+type InviteState = 'aktiv' | 'godkendt' | 'afvist' | 'trukket';
+
+/** Rollen og evt. udfaldet gemt i detail, fx "redaktoer:godkendt" */
+const inviteDetail = (d?: string | null) => {
+  const [role, state] = (d ?? '').split(':');
+  return { role, state: state as 'godkendt' | 'afvist' | undefined };
+};
+
 /** Teksten efter navnet (prototypen: "Mette Lund kommenterede dit opslag.") */
-function sentence(n: Row, requestOpen: boolean, accepted: boolean) {
+function sentence(n: Row, requestOpen: boolean, accepted: boolean, invite?: InviteState) {
   const who = n.actor?.name ?? '';
+  const page = n.page?.name ?? 'en side';
   switch (n.type) {
     case 'follow':
       return `${who} begyndte at følge dig.`;
@@ -42,7 +53,16 @@ function sentence(n: Row, requestOpen: boolean, accepted: boolean) {
     case 'mention_bio':
       return `${who} taggede dig i sin bio.`;
     case 'page_role':
-      return `${who} tilføjede dig som ${roleLabel(n.detail).toLowerCase()} på ${n.page?.name ?? 'en side'}.`;
+      return `${who} tilføjede dig som ${roleLabel(n.detail).toLowerCase()} på ${page}.`;
+    case 'page_invite': {
+      const role = roleLabel(inviteDetail(n.detail).role).toLowerCase();
+      if (invite === 'godkendt') return `Du er nu ${role} på ${page}.`;
+      if (invite === 'afvist') return `Du afviste invitationen til at være ${role} på ${page}.`;
+      if (invite === 'trukket') return `Invitationen fra ${who} til ${page} er ikke længere aktiv.`;
+      return `${who} inviterer dig til at være ${role} på ${page}.`;
+    }
+    case 'page_invite_accepted':
+      return `${who} er nu ${roleLabel(n.detail).toLowerCase()} på ${page}.`;
   }
 }
 
@@ -68,14 +88,20 @@ export default function Notifications() {
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [ignored, setIgnored] = useState<Set<string>>(new Set());
+  // Sider, du har en åben invitation til, og hvad du har svaret her
+  const [invites, setInvites] = useState<Set<string>>(new Set());
+  const [answered, setAnswered] = useState<Record<string, 'godkendt' | 'afvist' | 'busy'>>({});
+  const [inviteError, setInviteError] = useState<Record<string, string>>({});
+  // Dem, du følger (eller har bedt om at følge): til "Følg tilbage"
+  const [myFollows, setMyFollows] = useState<Record<string, 'accepted' | 'pending'>>({});
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    const base = 'id, type, post_id, group_id, event_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(id, username, name, avatar_path), event:events(title), group:groups(name)';
+    const base = 'id, type, post_id, group_id, event_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(id, username, name, avatar_path, is_private), event:events(title), group:groups(name)';
     const query = (cols: string) => supabase.from('notifications').select(cols).neq('type', 'message').order('created_at', { ascending: false }).limit(100);
     const [res, { data: req }] = await Promise.all([
       // Med side og rolle ("X tilføjede dig som redaktør på Siden")
-      query(`${base}, detail, page:pages(name, handle)`),
+      query(`${base}, detail, page_id, page:pages(name, handle)`),
       supabase.from('follows').select('follower_id').eq('followee_id', me.id).eq('status', 'pending'),
     ]);
     // Databasen kender endnu ikke sider på notifikationer: hent uden
@@ -84,6 +110,14 @@ export default function Notifications() {
     setRows(list);
     setFresh((prev) => new Set([...prev, ...list.filter((n) => !n.read_at).map((n) => n.id)]));
     setPending(new Set((req ?? []).map((r) => r.follower_id)));
+    // Åbne invitationer til sider og din følge-status for dem, der har fulgt dig
+    const followers = [...new Set(list.filter((n) => n.type === 'follow' && n.actor).map((n) => n.actor!.id))];
+    const [inv, fol] = await Promise.all([
+      list.some((n) => n.type === 'page_invite') ? supabase.from('page_invites').select('page_id').eq('user_id', me.id) : Promise.resolve({ data: [] as { page_id: string }[] }),
+      followers.length ? supabase.from('follows').select('followee_id, status').eq('follower_id', me.id).in('followee_id', followers) : Promise.resolve({ data: [] as { followee_id: string; status: string }[] }),
+    ]);
+    setInvites(new Set(((inv.data ?? []) as { page_id: string }[]).map((r) => r.page_id)));
+    setMyFollows(Object.fromEntries(((fol.data ?? []) as { followee_id: string; status: 'accepted' | 'pending' }[]).map((r) => [r.followee_id, r.status])));
     // Alt er set, når listen er åbnet
     await supabase.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null);
   }, [me.id]);
@@ -106,6 +140,46 @@ export default function Notifications() {
     } else await supabase.from('follows').delete().eq('follower_id', actorId).eq('followee_id', me.id);
   };
 
+  const answerInvite = async (n: Row, approve: boolean) => {
+    if (!n.page_id) return;
+    setAnswered((a) => ({ ...a, [n.id]: 'busy' }));
+    setInviteError((e) => ({ ...e, [n.id]: '' }));
+    const { error } = await supabase.rpc(approve ? 'accept_page_invite' : 'decline_page_invite', { page: n.page_id });
+    if (error) {
+      setAnswered((a) => {
+        const x = { ...a };
+        delete x[n.id];
+        return x;
+      });
+      setInviteError((e) => ({ ...e, [n.id]: error.message || 'Det lykkedes ikke. Prøv igen.' }));
+      return;
+    }
+    setAnswered((a) => ({ ...a, [n.id]: approve ? 'godkendt' : 'afvist' }));
+    // Siden dukker op i "Skift profil" med det samme
+    if (approve) loadMyPages(me.id);
+  };
+
+  const followBack = async (actor: NonNullable<Row['actor']>) => {
+    const priv = !!(actor as { is_private?: boolean }).is_private;
+    setMyFollows((f) => ({ ...f, [actor.id]: priv ? 'pending' : 'accepted' }));
+    const { error } = await follow(me.id, actor.id);
+    if (error)
+      setMyFollows((f) => {
+        const x = { ...f };
+        delete x[actor.id];
+        return x;
+      });
+  };
+
+  const inviteState = (n: Row): InviteState | undefined => {
+    if (n.type !== 'page_invite') return undefined;
+    const local = answered[n.id];
+    if (local === 'godkendt' || local === 'afvist') return local;
+    const saved = inviteDetail(n.detail).state;
+    if (saved) return saved;
+    return n.page_id && invites.has(n.page_id) ? 'aktiv' : 'trukket';
+  };
+
   const open = (n: Row) => {
     setFresh((f) => {
       const x = new Set(f);
@@ -114,7 +188,7 @@ export default function Notifications() {
     });
     if (n.type === 'group_request' && n.group_id) router.push(`/grupper/${n.group_id}/medlemmer`);
     else if (n.type === 'event_invite' && n.event_id) router.push(`/begivenheder/${n.event_id}`);
-    else if (n.type === 'page_role' && n.page?.handle) router.push(`/sider/${n.page.handle}`);
+    else if ((n.type === 'page_role' || n.type === 'page_invite' || n.type === 'page_invite_accepted') && n.page?.handle) router.push(`/sider/${n.page.handle}`);
     else if (n.post_id) router.push(`/opslag/${n.post_id}`);
     else if (n.actor) router.push(`/bruger/${n.actor.username}`);
   };
@@ -128,7 +202,11 @@ export default function Notifications() {
 
   const card = (n: Row) => {
     const isRequest = n.type === 'follow_request' && !!n.actor && pending.has(n.actor.id);
-    const text = sentence(n, isRequest, n.type === 'follow_request' && !!n.actor && accepted.has(n.actor.id));
+    const inv = inviteState(n);
+    const text = sentence(n, isRequest, n.type === 'follow_request' && !!n.actor && accepted.has(n.actor.id), inv);
+    // "Følg tilbage", når nogen er begyndt at følge dig, og du ikke følger dem
+    const fb = n.type === 'follow' && n.actor && n.actor.id !== me.id ? myFollows[n.actor.id] : undefined;
+    const showFollowBack = n.type === 'follow' && !!n.actor && n.actor.id !== me.id;
     const row = (
       <View style={s.row}>
         <Avatar name={n.actor?.name ?? 'ciircle'} path={n.actor?.avatar_path} />
@@ -138,9 +216,38 @@ export default function Notifications() {
             {when(n.created_at)}
           </T>
         </View>
+        {showFollowBack &&
+          (fb ? (
+            <View style={s.following}>
+              <T v="label" c={color.textSecondary}>
+                {fb === 'pending' ? 'Anmodet' : 'Følger'}
+              </T>
+            </View>
+          ) : (
+            <SmallButton dark title="Følg tilbage" onPress={() => followBack(n.actor!)} />
+          ))}
         <View style={[s.dot, fresh.has(n.id) && s.dotOn]} accessibilityLabel={fresh.has(n.id) ? 'Ulæst' : undefined} />
       </View>
     );
+    if (inv === 'aktiv' || answered[n.id] === 'busy')
+      return (
+        <View key={n.id} style={s.card}>
+          {row}
+          {!!inviteError[n.id] && (
+            <T v="caption" c={color.danger}>
+              {inviteError[n.id]}
+            </T>
+          )}
+          <View style={s.buttons}>
+            <Button loading={answered[n.id] === 'busy'} onPress={() => answerInvite(n, true)}>
+              Godkend
+            </Button>
+            <Button variant="secondary" disabled={answered[n.id] === 'busy'} onPress={() => answerInvite(n, false)}>
+              Afvis
+            </Button>
+          </View>
+        </View>
+      );
     if (isRequest)
       return (
         <View key={n.id} style={s.card}>
@@ -205,6 +312,7 @@ export default function Notifications() {
 }
 
 const s = StyleSheet.create({
+  following: { minHeight: 36, paddingHorizontal: 12, justifyContent: 'center' },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingRight: 8, borderWidth: 1, borderColor: color.accentBg, borderRadius: radius.xl, backgroundColor: color.bgSurface },
   promptBtn: { minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: color.accent },
   promptX: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
