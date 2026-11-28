@@ -160,10 +160,10 @@ export function TopicsEditor() {
   );
 }
 
-/** Arket "Rediger interesser" (fuld højde, mørk hinde) */
+/** Arket "Rediger interesser": åbner i halv højde (kan trækkes op), fuld højde mens man skriver */
 export function TopicsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Sheet open={open} onClose={onClose} title="Rediger interesser" dim initialSize="full">
+    <Sheet open={open} onClose={onClose} title="Rediger interesser" dim initialSize="half">
       {open && <TopicsEditor />}
     </Sheet>
   );
