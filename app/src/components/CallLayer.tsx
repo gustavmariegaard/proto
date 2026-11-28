@@ -139,6 +139,7 @@ function CallScreen({ call }: { call: CallState }) {
     call.held && 'Du har sat opkaldet på hold',
     call.poor && 'Dårlig forbindelse',
   ].filter(Boolean) as string[];
+  const allNotes = [...notes, ...(call.hint ? [call.hint] : [])];
 
   const openChat = () => {
     setMinimized(true);
@@ -172,7 +173,7 @@ function CallScreen({ call }: { call: CallState }) {
       </View>
 
       {!showRemoteVideo && (
-        <View style={[s.center, { paddingTop: insets.top + 72 }]} pointerEvents="none">
+        <View style={[s.center, { paddingTop: insets.top + 56 }]} pointerEvents="none">
           <Pulse size={128} on={call.status === 'calling' || call.status === 'connecting'}>
             <View style={call.remoteHeld || call.held ? { opacity: 0.55 } : undefined}>
               <Avatar name={call.peer.name} path={call.peer.avatar_path} size={128} />
@@ -184,6 +185,14 @@ function CallScreen({ call }: { call: CallState }) {
           <T v="body" c="rgba(255,255,255,0.75)" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="polite">
             {status}
           </T>
+          <Notes list={allNotes} />
+        </View>
+      )}
+
+      {/* Ved video: beskederne øverst under navnet */}
+      {showRemoteVideo && allNotes.length > 0 && (
+        <View style={[s.videoNotes, { top: insets.top + 60 }]} pointerEvents="none">
+          <Notes list={allNotes} />
         </View>
       )}
 
@@ -200,18 +209,6 @@ function CallScreen({ call }: { call: CallState }) {
       )}
 
       <View style={[s.bottom, { paddingBottom: insets.bottom + 24 }]}>
-        {(notes.length > 0 || call.hint) && (
-          <View style={s.notes} accessibilityLiveRegion="polite">
-            {[...notes, ...(call.hint ? [call.hint] : [])].map((n) => (
-              <View key={n} style={s.note}>
-                <T v="captionStrong" c={color.white}>
-                  {n}
-                </T>
-              </View>
-            ))}
-          </View>
-        )}
-
         {ended ? (
           <CallButton glyph="close" caption="Luk" label="Luk" onPress={dismissCall} />
         ) : (
@@ -239,12 +236,28 @@ function CallScreen({ call }: { call: CallState }) {
   );
 }
 
-/** Lille pille øverst, mens opkaldet kører i baggrunden. Tryk for at åbne det igen. */
+/** Små beskeder om opkaldet (den andens lyd og hold, din hold, forbindelsen) */
+function Notes({ list }: { list: string[] }) {
+  if (!list.length) return null;
+  return (
+    <View style={s.notes} accessibilityLiveRegion="polite">
+      {list.map((n) => (
+        <View key={n} style={s.note}>
+          <T v="captionStrong" c={color.white}>
+            {n}
+          </T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Lille pille nederst, mens opkaldet kører i baggrunden. Tryk for at åbne det igen. */
 function MiniCall({ call }: { call: CallState }) {
   const insets = useSafeAreaInsets();
   const elapsed = useElapsed(call);
   return (
-    <View style={[s.miniWrap, { top: insets.top + 6 }]} pointerEvents="box-none">
+    <View style={[s.miniWrap, { bottom: insets.bottom + 100 }]} pointerEvents="box-none">
       {/* Lyden spiller videre, selv om opkaldet er lille */}
       <MediaEl stream={call.remote} remote style={s.hidden} />
       <Pressable accessibilityRole="button" accessibilityLabel={`Opkald med ${call.peer.name}, ${statusText(call, elapsed)}. Åbn opkaldet`} onPress={() => setMinimized(false)} style={({ pressed }) => [s.mini, pressed && { transform: [{ scale: 0.97 }] }]}>
@@ -460,7 +473,8 @@ const s = StyleSheet.create({
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: 22, paddingTop: 16, paddingHorizontal: 24 },
   grid: { width: '100%', maxWidth: 340, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 18 },
   cbWrap: { width: '33.33%', alignItems: 'center', gap: 8 },
-  notes: { alignItems: 'center', gap: 6 },
+  notes: { alignItems: 'center', gap: 6, marginTop: 6 },
+  videoNotes: { position: 'absolute', left: 16, right: 130, zIndex: 2, alignItems: 'flex-start' },
   note: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' },
   miniWrap: { position: 'absolute', left: 12, right: 12, zIndex: 1000, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   mini: {
