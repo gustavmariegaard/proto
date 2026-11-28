@@ -27,5 +27,5 @@ export function useDarkChrome(chrome: string = INK) {
   );
 }
 
-/** Sorte skærme (Flicks, moments, Ny flick): browserens top og bund bliver sorte */
+/** KUN Flicks: browserens top og bund bliver sorte. Alle andre skærme har altid appens baggrundsfarve. */
 export const useBlackChrome = () => useDarkChrome('#000000');

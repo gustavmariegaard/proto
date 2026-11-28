@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { LightEdges } from './LightEdges';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -97,7 +98,8 @@ export function MediaViewer({ paths, video = false, startAt = 0, onClose, label 
 
   return (
     <View style={s.root} accessibilityViewIsModal>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
+      <LightEdges />
       <Animated.View style={[StyleSheet.absoluteFill, s.black, { opacity: bgOpacity }]} />
 
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade, transform: [{ translateY: dragY }, { scale }] }]} {...pan.panHandlers}>

@@ -36,7 +36,7 @@ export function PostGrid({ posts }: { posts: PostCard[] }) {
               ) : img ? (
                 <Image source={imageSource(img)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
               ) : (
-                <T style={s.textTxt} numberOfLines={5}>
+                <T style={s.textTxt} numberOfLines={4}>
                   {p.text}
                 </T>
               )}
@@ -61,11 +61,12 @@ const s = StyleSheet.create({
   tile: { aspectRatio: 4 / 5, overflow: 'hidden', borderRadius: radius.md, backgroundColor: color.bgSubtle },
   pressed: { opacity: 0.92 },
   // Tekstopslag: hvid flise med 1 px indvendig kant, teksten i bunden
-  text: { justifyContent: 'flex-end', padding: 10, backgroundColor: color.bgSurface, borderWidth: 1, borderColor: color.borderDefault },
+  // Tekstfliser: teksten øverst, hjerte og antal nederst (som på billedfliser)
+  text: { justifyContent: 'flex-start', padding: 10, paddingBottom: 30, backgroundColor: color.bgSurface, borderWidth: 1, borderColor: color.borderDefault },
   textTxt: { fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 17, color: color.textPrimary },
   likes: { position: 'absolute', left: 8, flexDirection: 'row', alignItems: 'center', gap: 3 },
   likesImg: { bottom: 6 },
-  likesText: { top: 8 },
+  likesText: { bottom: 8 },
   shadow: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
   video: { backgroundColor: color.ink900, alignItems: 'center', justifyContent: 'center' },
 });

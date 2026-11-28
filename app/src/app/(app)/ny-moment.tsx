@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { LightEdges } from '@/components/LightEdges';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -20,7 +21,6 @@ import { useMe } from '@/lib/session';
 import { useActingAs } from '@/lib/actingAs';
 import { supabase } from '@/lib/supabase';
 import type { PostCard } from '@/lib/types';
-import { useBlackChrome } from '@/lib/useDarkChrome';
 import { color, font, radius } from '@/theme/tokens';
 
 type Captured = { uri: string; mime: string; video: boolean };
@@ -167,7 +167,6 @@ function LocalVideo({ uri }: { uri: string }) {
  * "Aa" skriver tekst henover; teksten kan flyttes, og trækkes ned i skraldespanden for at slettes.
  */
 function ShareMoment({ postId }: { postId: string }) {
-  useBlackChrome();
   const insets = useSafeAreaInsets();
   const [post, setPost] = useState<PostCard | null | undefined>(undefined);
   const [layout, setLayout] = useState<MomentLayout>(defaultLayout);
@@ -242,7 +241,8 @@ function ShareMoment({ postId }: { postId: string }) {
 
   return (
     <View style={s.smoment} accessibilityLabel="Del som moment">
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
+      <LightEdges />
       {post && (
         <MomentCanvas
           layout={layout}

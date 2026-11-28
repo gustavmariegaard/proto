@@ -11,7 +11,6 @@ import { getPost, normalize, setLike, setSaved } from '@/lib/posts';
 import { useMe } from '@/lib/session';
 import { fmtCount } from '@/lib/time';
 import type { PostCard } from '@/lib/types';
-import { useBlackChrome } from '@/lib/useDarkChrome';
 import { TAP } from '@/theme/tokens';
 
 /**
@@ -22,7 +21,6 @@ import { TAP } from '@/theme/tokens';
  * - Samme handlinger som på opslaget nederst: hjerte, kommentarer, del og gem
  */
 export default function PostMedia() {
-  useBlackChrome();
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
   const [post, setPost] = useState<PostCard | null>(null);

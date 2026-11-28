@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { LightEdges } from './LightEdges';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
@@ -87,7 +88,8 @@ export function HighlightStory({ items, title, startAt = 0, onClose, actions }: 
 
   return (
     <View style={s.root} accessibilityLabel={`Samlingen ${title}`}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
+      <LightEdges />
       <View style={StyleSheet.absoluteFill}>
         {current.media_path ? (
           video ? (

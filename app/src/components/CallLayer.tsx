@@ -1,4 +1,5 @@
 import { createElement, useEffect, useRef, useState } from 'react';
+import { LightEdges } from './LightEdges';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -154,6 +155,7 @@ function CallScreen({ call }: { call: CallState }) {
       {showRemoteVideo && <Shade />}
 
       {/* Øverst: gør lille, og (ved video) navn og tid */}
+      <LightEdges />
       <View style={[s.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
         {!ended && (
           <Pressable accessibilityRole="button" accessibilityLabel="Gør opkaldet lille" onPress={() => setMinimized(true)} hitSlop={8} style={({ pressed }) => [s.topBtn, pressed && { opacity: 0.7 }]}>
