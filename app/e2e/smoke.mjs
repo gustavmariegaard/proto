@@ -91,6 +91,12 @@ await check('Rediger interesser fra debatten', async () => {
   await page.keyboard.press('Escape');
   await go('/debat');
 });
+await check('Debat: Følger', async () => {
+  await go('/debat');
+  await page.getByRole('tab', { name: 'Følger' }).first().click();
+  await see('Skal vi have flere cykelstier?');
+  await page.getByRole('tab', { name: 'Interesser' }).first().click();
+});
 await check('Flicks', async () => {
   await go('/flicks');
 });

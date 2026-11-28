@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { IconButton } from '@/components/IconButton';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { PageOnlyNotice } from '@/components/PageOnlyNotice';
 import { useActingAs } from '@/lib/actingAs';
 import { PostCard } from '@/components/PostCard';
@@ -54,16 +55,18 @@ function PersonDebate() {
   // Skifter ved hver indlæsning, så kortene (stemmer og noter) hentes på ny, når man kommer tilbage
   const [tick, setTick] = useState(0);
   const [editing, setEditing] = useState(false);
+  // Interesser: debatten om dine emner. Følger: det, dit netværk skriver, kommenterer og stemmer på (som Flicks).
+  const [mode, setMode] = useState<'interesser' | 'foelger'>('interesser');
 
   const load = useCallback(async () => {
     const [{ data: i }, { data: p }] = await Promise.all([
       supabase.from('interests').select('topic, active').eq('user_id', me.id).order('topic'),
-      supabase.rpc('feed_debate', { before: new Date().toISOString(), max_rows: 50 }),
+      supabase.rpc(mode === 'foelger' ? 'feed_debate_network' : 'feed_debate', { before: new Date().toISOString(), max_rows: 50 }),
     ]);
     setInterests((i ?? []) as Interest[]);
     setPosts(((p ?? []) as Post[]).map(normalize));
     setTick((t) => t + 1);
-  }, [me.id]);
+  }, [me.id, mode]);
 
   useFocusEffect(
     useCallback(() => {
@@ -101,7 +104,19 @@ function PersonDebate() {
           onPress={() => setEditing(true)}
         />
       </View>
-      {off.length > 0 && (
+      <SegmentedControl
+        label="Vis debat fra"
+        value={mode}
+        onChange={(m) => {
+          setPosts(null);
+          setMode(m);
+        }}
+        options={[
+          { value: 'interesser', label: 'Interesser' },
+          { value: 'foelger', label: 'Følger' },
+        ]}
+      />
+      {mode === 'interesser' && off.length > 0 && (
         <View style={s.filtered}>
           <T v="caption" c={color.textSecondary} style={{ flex: 1 }} numberOfLines={1}>
             Viser {interests.length - off.length} af {interests.length} interesser
@@ -143,7 +158,7 @@ function PersonDebate() {
             <ActivityIndicator color={color.textPrimary} style={{ marginTop: 24 }} />
           ) : (
             <T v="bodyS" c={color.textSecondary}>
-              Ingen opslag om dine interesser lige nu. Prøv at følge flere.
+              {mode === 'foelger' ? 'Dem, du følger, har ikke deltaget i debatten endnu.' : 'Ingen opslag om dine interesser lige nu. Prøv at følge flere.'}
             </T>
           )
         }
