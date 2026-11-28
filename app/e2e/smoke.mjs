@@ -95,9 +95,11 @@ await check('Rediger interesser fra debatten', async () => {
 });
 await check('Debat: Følger', async () => {
   await go('/debat');
-  await page.getByRole('tab', { name: 'Følger' }).first().click();
+  // Kun knapperne i debattens eget skift (startsiden har også en "Interesser")
+  const sw = page.getByRole('tablist', { name: 'Vis debat fra' });
+  await sw.getByRole('tab', { name: 'Følger' }).click();
   await see('Skal vi have flere cykelstier?');
-  await page.getByRole('tab', { name: 'Interesser' }).first().click();
+  await sw.getByRole('tab', { name: 'Interesser' }).click();
 });
 await check('Flicks', async () => {
   await go('/flicks');
