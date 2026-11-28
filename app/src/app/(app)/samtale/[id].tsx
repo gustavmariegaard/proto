@@ -282,24 +282,6 @@ export default function Conversation() {
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
           accessibilityLabel={`Beskeder med ${title}`}
         >
-          {/* Øverst: hvem man skriver med */}
-          {messages !== null && conv && (
-            <View style={s.intro}>
-              <Avatar name={title} path={other?.avatar_path ?? null} size={72} tone={circle ? 'sage' : 'sand'} />
-              <T v="headingM" style={{ textAlign: 'center' }}>
-                {title}
-              </T>
-              <T v="caption" c={color.textSecondary} style={{ textAlign: 'center' }}>
-                {circle ? `Cirkel · ${members.length + 1} medlemmer` : other ? `@${other.username}` : ''}
-              </T>
-              {other && (
-                <Pressable accessibilityRole="link" onPress={() => router.push(`/bruger/${other.username}`)} style={({ pressed }) => [s.introBtn, pressed && { opacity: 0.8 }]}>
-                  <T v="captionStrong">Se profil</T>
-                </Pressable>
-              )}
-            </View>
-          )}
-
           {direct && theyPending && (
             <View style={s.note}>
               <T v="caption" c={color.textSecondary} style={{ textAlign: 'center' }}>
@@ -527,8 +509,6 @@ const s = StyleSheet.create({
   title: { flex: 1, minWidth: 0 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   list: { paddingTop: 8, paddingHorizontal: 14, paddingBottom: 14 },
-  intro: { alignItems: 'center', gap: 4, paddingTop: 18, paddingBottom: 10 },
-  introBtn: { marginTop: 8, minHeight: 32, paddingHorizontal: 14, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: color.bgSubtle },
   note: { alignSelf: 'center', maxWidth: 300, marginTop: 10, paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: color.bgSubtle },
   stamp: { textAlign: 'center', marginTop: 18, marginBottom: 4 },
   line: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
