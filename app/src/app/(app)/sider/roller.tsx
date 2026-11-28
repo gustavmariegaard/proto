@@ -111,6 +111,13 @@ export default function PageRoles() {
         )
       )}
 
+      {!!toast && (
+        <View style={s.toast} accessibilityRole="alert">
+          <T v="captionStrong" c={color.textOnAction}>
+            {toast}
+          </T>
+        </View>
+      )}
       <T v="headingS" accessibilityRole="header" style={{ marginTop: 4 }}>
         Personer med adgang
       </T>
@@ -221,13 +228,6 @@ export default function PageRoles() {
         }}
         onLeave={leave}
       />
-      {!!toast && (
-        <View style={s.toast} accessibilityRole="alert">
-          <T v="captionStrong" c={color.textOnAction}>
-            {toast}
-          </T>
-        </View>
-      )}
     </MoreScreen>
   );
 }
@@ -465,7 +465,7 @@ function MemberSheet({
 
 const s = StyleSheet.create({
   withdraw: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 4 },
-  toast: { alignSelf: 'center', marginTop: 8, paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: color.ink900 },
+  toast: { alignSelf: 'stretch', paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: color.ink900 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch' },
   note: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch', padding: 12, borderRadius: radius.lg, backgroundColor: color.bgSurface, borderWidth: 1, borderColor: color.borderDefault },
   list: { alignSelf: 'stretch', borderWidth: 1, borderColor: color.borderDefault, borderRadius: radius.xl, backgroundColor: color.bgSurface, overflow: 'hidden' },

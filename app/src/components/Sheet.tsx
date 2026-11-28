@@ -40,6 +40,12 @@ const dimStyle = (opacity: number) =>
     ? ({ backgroundImage: `linear-gradient(rgba(10,10,10,${opacity}), rgba(10,10,10,${opacity}))` } as object)
     : { backgroundColor: `rgba(10,10,10,${opacity})` };
 
+/**
+ * Web: laget bag arket får en næsten usynlig tone i appens baggrundsfarve. Safari bruger farven på
+ * faste lag i kanten til sin top og bund; med et helt gennemsigtigt lag bliver de sorte.
+ */
+const edgeTint = Platform.OS === 'web' ? { backgroundColor: 'rgba(250,250,249,0.02)' } : null;
+
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -133,7 +139,7 @@ export function Sheet({
   return (
     <Modal visible={open} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <View style={[s.layer, vv && { position: 'absolute', left: 0, right: 0, top: vv.top, height: vv.height }]}>
-        <Pressable style={[StyleSheet.absoluteFill, dim && dimStyle(dimOpacity)]} onPress={onClose} accessibilityLabel="Luk" />
+        <Pressable style={[StyleSheet.absoluteFill, edgeTint, dim && dimStyle(dimOpacity)]} onPress={onClose} accessibilityLabel="Luk" />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={Platform.OS === 'ios'} style={s.avoid} pointerEvents="box-none">
         <Animated.View
           accessibilityViewIsModal

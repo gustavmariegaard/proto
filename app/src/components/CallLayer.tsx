@@ -2,6 +2,8 @@ import { createElement, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { router } from 'expo-router';
+import { SvgXml } from 'react-native-svg';
 import {
   acceptCall,
   declineCall,
@@ -11,8 +13,12 @@ import {
   fmtDuration,
   hangUp,
   listenForCalls,
+  registerRemoteEl,
+  setMinimized,
   toggleCamera,
+  toggleHold,
   toggleMute,
+  toggleSpeaker,
   useCall,
   type CallState,
 } from '@/lib/calls';
@@ -32,6 +38,7 @@ export function CallLayer() {
   useEffect(() => listenForCalls({ id: me.id, name: me.name, username: me.username, avatar_path: me.avatar_path ?? null }), [me.id, me.name, me.username, me.avatar_path]);
   if (!call) return null;
   if (call.status === 'ringing-in') return <Incoming call={call} />;
+  if (call.minimized) return <MiniCall call={call} />;
   return <CallScreen call={call} />;
 }
 
@@ -96,35 +103,80 @@ function Pulse({ size, children, on = true }: { size: number; children: React.Re
 
 /* ---------- Selve opkaldet ---------- */
 
-function CallScreen({ call }: { call: CallState }) {
-  const insets = useSafeAreaInsets();
+/** Tiden siden opkaldet blev besvaret (opdateres hvert sekund) */
+function useElapsed(call: CallState) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (call.status !== 'active') return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [call.status]);
+  return fmtDuration(Math.max(0, Math.round((now - (call.startedAt ?? now)) / 1000)));
+}
 
+function statusText(call: CallState, elapsed: string) {
+  if (call.status === 'ended') return endText(call.endReason);
+  if (call.status === 'calling') return 'Ringer…';
+  if (call.status === 'connecting') return 'Forbinder…';
+  if (call.held) return `På hold · ${elapsed}`;
+  return elapsed;
+}
+
+function CallScreen({ call }: { call: CallState }) {
+  const insets = useSafeAreaInsets();
+  const elapsed = useElapsed(call);
   const ended = call.status === 'ended';
-  const showRemoteVideo = call.video && call.remoteVideo && call.status === 'active';
-  const status = ended
-    ? endText(call.endReason)
-    : call.status === 'calling'
-      ? 'Ringer…'
-      : call.status === 'connecting'
-        ? 'Forbinder…'
-        : fmtDuration(Math.max(0, Math.round((now - (call.startedAt ?? now)) / 1000)));
+  const active = call.status === 'active';
+  const first = call.peer.name.split(' ')[0] || call.peer.name;
+  const showRemoteVideo = active && call.remoteVideo && !call.remoteCameraOff && !call.remoteHeld;
+  const status = statusText(call, elapsed);
+  const hasVideo = call.video && !!call.local?.getVideoTracks().length;
+
+  // Små beskeder om tilstanden (den andens lyd/hold, din hold, forbindelsen)
+  const notes = [
+    call.remoteHeld && `${first} har sat opkaldet på hold`,
+    !call.remoteHeld && call.remoteMuted && `${first} har slået lyden fra`,
+    call.held && 'Du har sat opkaldet på hold',
+    call.poor && 'Dårlig forbindelse',
+  ].filter(Boolean) as string[];
+
+  const openChat = () => {
+    setMinimized(true);
+    router.push(`/samtale/${call.conversationId}`);
+  };
 
   return (
     <View style={s.screen} accessibilityViewIsModal accessibilityLabel={`Opkald med ${call.peer.name}`}>
       <Backdrop />
       {/* Lyd fra den anden (og video i fuld skærm) */}
-      <MediaEl stream={call.remote} style={showRemoteVideo ? s.remoteVideo : s.hidden} />
+      <MediaEl stream={call.remote} remote style={showRemoteVideo ? s.remoteVideo : s.hidden} />
+      {showRemoteVideo && <Shade />}
+
+      {/* Øverst: gør lille, og (ved video) navn og tid */}
+      <View style={[s.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+        {!ended && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Gør opkaldet lille" onPress={() => setMinimized(true)} hitSlop={8} style={({ pressed }) => [s.topBtn, pressed && { opacity: 0.7 }]}>
+            <Icon name="chevron-down" size={22} color={color.white} stroke={2.5} />
+          </Pressable>
+        )}
+        {showRemoteVideo && (
+          <View style={{ flex: 1, minWidth: 0 }} pointerEvents="none">
+            <T v="headingS" c={color.white} style={s.shadow} numberOfLines={1}>
+              {call.peer.name}
+            </T>
+            <T v="caption" c="rgba(255,255,255,0.85)" style={[s.shadow, { fontVariant: ['tabular-nums'] }]}>
+              {status}
+            </T>
+          </View>
+        )}
+      </View>
 
       {!showRemoteVideo && (
-        <View style={[s.center, { paddingTop: insets.top + 60 }]} pointerEvents="none">
+        <View style={[s.center, { paddingTop: insets.top + 72 }]} pointerEvents="none">
           <Pulse size={128} on={call.status === 'calling' || call.status === 'connecting'}>
-            <Avatar name={call.peer.name} path={call.peer.avatar_path} size={128} />
+            <View style={call.remoteHeld || call.held ? { opacity: 0.55 } : undefined}>
+              <Avatar name={call.peer.name} path={call.peer.avatar_path} size={128} />
+            </View>
           </Pulse>
           <T style={s.name} numberOfLines={1}>
             {call.peer.name}
@@ -135,41 +187,97 @@ function CallScreen({ call }: { call: CallState }) {
         </View>
       )}
 
-      {showRemoteVideo && (
-        <View style={[s.videoTop, { paddingTop: insets.top + 12 }]} pointerEvents="none">
-          <T v="headingS" c={color.white} style={s.shadow}>
-            {call.peer.name}
-          </T>
-          <T v="caption" c="rgba(255,255,255,0.85)" style={[s.shadow, { fontVariant: ['tabular-nums'] }]}>
-            {status}
-          </T>
-        </View>
-      )}
-
       {/* Dig selv i et lille vindue */}
-      {call.video && call.local && !ended && (
-        <View style={[s.self, { top: insets.top + 12 }]}>
+      {hasVideo && call.local && !ended && (
+        <View style={[s.self, { top: insets.top + 60 }]}>
           <MediaEl stream={call.local} muted mirror={call.facing === 'user'} style={StyleSheet.absoluteFill} />
-          {call.cameraOff && (
+          {(call.cameraOff || call.held) && (
             <View style={[StyleSheet.absoluteFill, s.selfOff]}>
-              <Icon name="video" size={22} color="rgba(255,255,255,0.7)" />
+              <Glyph name="video-off" size={22} color="rgba(255,255,255,0.7)" />
             </View>
           )}
         </View>
       )}
 
-      <View style={[s.controls, { paddingBottom: insets.bottom + 28 }]}>
+      <View style={[s.bottom, { paddingBottom: insets.bottom + 24 }]}>
+        {(notes.length > 0 || call.hint) && (
+          <View style={s.notes} accessibilityLiveRegion="polite">
+            {[...notes, ...(call.hint ? [call.hint] : [])].map((n) => (
+              <View key={n} style={s.note}>
+                <T v="captionStrong" c={color.white}>
+                  {n}
+                </T>
+              </View>
+            ))}
+          </View>
+        )}
+
         {ended ? (
-          <RoundButton icon="close" label="Luk" tone="glass" size={64} onPress={dismissCall} caption="Luk" />
+          <CallButton glyph="close" caption="Luk" label="Luk" onPress={dismissCall} />
         ) : (
           <>
-            {call.status !== 'calling' && <RoundButton icon="mic" label={call.muted ? 'Slå lyden til' : 'Slå lyden fra'} tone={call.muted ? 'on' : 'glass'} onPress={toggleMute} caption={call.muted ? 'Lyd fra' : 'Mikrofon'} strike={call.muted} />}
-            {call.video && <RoundButton icon="video" label={call.cameraOff ? 'Tænd kamera' : 'Sluk kamera'} tone={call.cameraOff ? 'on' : 'glass'} onPress={toggleCamera} caption="Kamera" strike={call.cameraOff} />}
-            {call.video && call.status === 'active' && <RoundButton icon="camera" label="Vend kamera" tone="glass" onPress={flipCamera} caption="Vend" />}
-            <RoundButton icon="phone" label="Læg på" tone="danger" size={64} onPress={hangUp} caption="Læg på" hangup />
+            {/* Som på en telefon: seks knapper i to rækker og "Læg på" nederst */}
+            <View style={s.grid}>
+              <CallButton glyph={call.muted ? 'mic-off' : 'mic'} caption="Lydløs" label={call.muted ? 'Slå lyden til' : 'Slå lyden fra'} on={call.muted} onPress={toggleMute} />
+              <CallButton glyph="speaker" caption="Højttaler" label={call.speaker ? 'Slå højttaler fra' : 'Slå højttaler til'} on={call.speaker} onPress={toggleSpeaker} />
+              <CallButton
+                glyph={hasVideo && !call.cameraOff ? 'video' : 'video-off'}
+                caption={hasVideo ? 'Kamera' : 'Video'}
+                label={hasVideo ? (call.cameraOff ? 'Tænd kamera' : 'Sluk kamera') : 'Slå video til'}
+                on={hasVideo && !call.cameraOff}
+                onPress={toggleCamera}
+              />
+              <CallButton glyph="flip" caption="Vend" label="Vend kamera" disabled={!hasVideo || call.cameraOff} onPress={flipCamera} />
+              <CallButton glyph="pause" caption={call.held ? 'Genoptag' : 'Hold'} label={call.held ? 'Genoptag opkaldet' : 'Sæt opkaldet på hold'} on={call.held} disabled={!active} onPress={toggleHold} />
+              <CallButton glyph="chat" caption="Besked" label="Skriv i samtalen" onPress={openChat} />
+            </View>
+            <CallButton glyph="hangup" caption="Læg på" label="Læg på" tone="danger" size={72} onPress={hangUp} />
           </>
         )}
       </View>
+    </View>
+  );
+}
+
+/** Lille pille øverst, mens opkaldet kører i baggrunden. Tryk for at åbne det igen. */
+function MiniCall({ call }: { call: CallState }) {
+  const insets = useSafeAreaInsets();
+  const elapsed = useElapsed(call);
+  return (
+    <View style={[s.miniWrap, { top: insets.top + 6 }]} pointerEvents="box-none">
+      {/* Lyden spiller videre, selv om opkaldet er lille */}
+      <MediaEl stream={call.remote} remote style={s.hidden} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Opkald med ${call.peer.name}, ${statusText(call, elapsed)}. Åbn opkaldet`} onPress={() => setMinimized(false)} style={({ pressed }) => [s.mini, pressed && { transform: [{ scale: 0.97 }] }]}>
+        <View style={s.miniDot} />
+        <Avatar name={call.peer.name} path={call.peer.avatar_path} size={26} />
+        <T v="label" c={color.white} numberOfLines={1} style={{ flexShrink: 1 }}>
+          {call.peer.name.split(' ')[0]}
+        </T>
+        <T v="label" c={color.accent} style={{ fontVariant: ['tabular-nums'] }}>
+          {statusText(call, elapsed)}
+        </T>
+        {call.muted && <Glyph name="mic-off" size={16} color="rgba(255,255,255,0.8)" />}
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Læg på" onPress={hangUp} hitSlop={6} style={({ pressed }) => [s.miniEnd, pressed && { opacity: 0.8 }]}>
+        <Glyph name="hangup" size={18} color={color.white} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** Mørk toning bag knapperne, når den andens video fylder skærmen */
+function Shade() {
+  return (
+    <View style={s.shadeBottom} pointerEvents="none">
+      <Svg width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <RadialGradient id="call-shade" cx="50%" cy="100%" r="100%">
+            <Stop offset="0" stopColor="#000" stopOpacity={0.7} />
+            <Stop offset="1" stopColor="#000" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#call-shade)" />
+      </Svg>
     </View>
   );
 }
@@ -191,7 +299,7 @@ function Backdrop() {
 }
 
 /** <video> i browseren (afspiller også lyden) */
-function MediaEl({ stream, muted, mirror, style }: { stream: MediaStream | null; muted?: boolean; mirror?: boolean; style?: object }) {
+function MediaEl({ stream, muted, mirror, remote, style }: { stream: MediaStream | null; muted?: boolean; mirror?: boolean; remote?: boolean; style?: object }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   useEffect(() => {
     const el = ref.current;
@@ -199,6 +307,12 @@ function MediaEl({ stream, muted, mirror, style }: { stream: MediaStream | null;
     if (el.srcObject !== stream) el.srcObject = stream;
     if (stream) el.play?.().catch(() => {});
   }, [stream]);
+  // Den andens lyd: højttaler og hold styres på dette element
+  useEffect(() => {
+    if (!remote) return;
+    registerRemoteEl(ref.current);
+    return () => registerRemoteEl(null);
+  }, [remote]);
   if (Platform.OS !== 'web') return null;
   const flat = StyleSheet.flatten(style) as Record<string, unknown>;
   return createElement('video', {
@@ -253,6 +367,72 @@ function RoundButton({
   );
 }
 
+/* ---------- Knapper og ikoner til opkaldet ---------- */
+
+type GlyphName = 'mic' | 'mic-off' | 'speaker' | 'video' | 'video-off' | 'flip' | 'pause' | 'chat' | 'hangup' | 'close';
+
+const G = 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"';
+const glyphs: Partial<Record<GlyphName, string>> = {
+  'mic-off': `<path d="M9 9V6a3 3 0 0 1 5.6-1.5M15 10.5V12a3 3 0 0 1-4.7 2.5M19 11a7 7 0 0 1-1 3.6M5 11a7 7 0 0 0 11.2 5.6M12 18v3M4 4l16 16" ${G}/>`,
+  speaker: `<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" ${G}/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" ${G}/>`,
+  'video-off': `<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H13a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 13 18H4.5A1.5 1.5 0 0 1 3 16.5z" ${G}/><path d="M14.5 10.5L21 7v10l-6.5-3.5M3 3l18 18" ${G}/>`,
+  flip: `<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" ${G}/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2M14.5 9.5v1.8h-1.8M9.5 16.5v-1.8h1.8" ${G}/>`,
+  pause: `<rect x="7" y="5.5" width="3.2" height="13" rx="1.2" fill="currentColor"/><rect x="13.8" y="5.5" width="3.2" height="13" rx="1.2" fill="currentColor"/>`,
+};
+const iconFor: Partial<Record<GlyphName, IconName>> = { mic: 'mic', video: 'video', chat: 'chat', close: 'close', hangup: 'phone' };
+
+function Glyph({ name, size, color: c }: { name: GlyphName; size: number; color: string }) {
+  const xml = glyphs[name];
+  if (xml) return <SvgXml xml={`<svg viewBox="0 0 24 24">${xml}</svg>`} width={size} height={size} color={c} />;
+  const icon = iconFor[name] ?? 'phone';
+  return (
+    <View style={name === 'hangup' ? { transform: [{ rotate: '135deg' }] } : undefined}>
+      <Icon name={icon} size={size} color={c} />
+    </View>
+  );
+}
+
+/** Rund knap med tekst under (som på en telefon). `on` = slået til (hvid). */
+function CallButton({
+  glyph,
+  caption,
+  label,
+  onPress,
+  on,
+  disabled,
+  tone,
+  size = 64,
+}: {
+  glyph: GlyphName;
+  caption: string;
+  label: string;
+  onPress: () => void;
+  on?: boolean;
+  disabled?: boolean;
+  tone?: 'danger';
+  size?: number;
+}) {
+  const bg = tone === 'danger' ? color.danger : on ? color.white : 'rgba(255,255,255,0.14)';
+  const fg = on && tone !== 'danger' ? color.ink900 : color.white;
+  return (
+    <View style={[s.cbWrap, disabled && { opacity: 0.35 }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: !!on, disabled: !!disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, pressed && { transform: [{ scale: 0.93 }] }]}
+      >
+        <Glyph name={glyph} size={size >= 72 ? 30 : 26} color={fg} />
+      </Pressable>
+      <T v="caption" c="rgba(255,255,255,0.85)" numberOfLines={1}>
+        {caption}
+      </T>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   incomingWrap: { position: 'absolute', left: 10, right: 10, zIndex: 1000, alignItems: 'center' },
   incoming: {
@@ -274,11 +454,32 @@ const s = StyleSheet.create({
   remoteVideo: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   center: { flex: 1, alignItems: 'center', gap: 10, paddingHorizontal: 24 },
   name: { marginTop: 22, fontFamily: font.title, fontSize: 28, lineHeight: 34, color: color.white, textAlign: 'center' },
-  videoTop: { position: 'absolute', left: 16, right: 140, gap: 2 },
+  top: { position: 'absolute', left: 0, right: 0, top: 0, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14 },
+  topBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  shadeBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: 22, paddingTop: 16, paddingHorizontal: 24 },
+  grid: { width: '100%', maxWidth: 340, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 18 },
+  cbWrap: { width: '33.33%', alignItems: 'center', gap: 8 },
+  notes: { alignItems: 'center', gap: 6 },
+  note: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' },
+  miniWrap: { position: 'absolute', left: 12, right: 12, zIndex: 1000, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  mini: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 44,
+    paddingLeft: 12,
+    paddingRight: 16,
+    borderRadius: 999,
+    backgroundColor: color.ink900,
+    boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+  } as object,
+  miniDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.accent },
+  miniEnd: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: color.danger, boxShadow: '0 8px 24px rgba(0,0,0,0.3)' } as object,
   shadow: { textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
-  self: { position: 'absolute', right: 14, width: 104, height: 148, borderRadius: 18, overflow: 'hidden', backgroundColor: color.ink700, borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
+  self: { position: 'absolute', right: 14, zIndex: 3, width: 104, height: 148, borderRadius: 18, overflow: 'hidden', backgroundColor: color.ink700, borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
   selfOff: { alignItems: 'center', justifyContent: 'center', backgroundColor: color.ink700 },
-  controls: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 22, paddingTop: 24 },
   btnWrap: { alignItems: 'center', gap: 8 },
   strike: { position: 'absolute', width: 30, height: 2.5, borderRadius: 2, transform: [{ rotate: '-45deg' }] },
 });

@@ -193,7 +193,8 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: color.ink900 },
   /* Ligger over Hjem og topbaren, men under bundmenuen (z-index 20) */
   layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 15 },
-  scrim: { backgroundColor: 'rgba(10,10,10,0.5)' },
+  // Gradient i stedet for baggrundsfarve på web: ellers farver Safari sin top og bund sort
+  scrim: Platform.OS === 'web' ? ({ backgroundImage: 'linear-gradient(rgba(10,10,10,0.5), rgba(10,10,10,0.5))' } as object) : { backgroundColor: 'rgba(10,10,10,0.5)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' },
   spacer: { flexShrink: 1 },
   scroll: {

@@ -56,6 +56,9 @@ async function config(): Promise<Config> {
 
 /* ---------- Tekster ---------- */
 
+/** Notifikationer om roller på sider */
+const pageTypes = ['page_role', 'page_invite', 'page_invite_accepted'];
+
 const texts: Record<string, string> = {
   follow: 'begyndte at følge dig',
   follow_request: 'vil gerne følge dig',
@@ -79,6 +82,8 @@ const category: Record<string, string> = {
   group_request: 'andet',
   event_invite: 'andet',
   page_role: 'andet',
+  page_invite: 'andet',
+  page_invite_accepted: 'andet',
   message: 'beskeder',
   call: 'opkald',
   missed_call: 'opkald',
@@ -172,19 +177,26 @@ Deno.serve(async (req) => {
     cat = category[n.type] ?? 'andet';
     const actor = await nameOf(n.actor_id);
     if (n.type === 'note') body = 'Læsere har tilføjet kontekst til dit opslag';
-    else if (n.type === 'page_role') {
+    else if (pageTypes.includes(n.type)) {
       const { data: pg } = await supabase.from('pages').select('name, handle').eq('id', n.page_id).maybeSingle();
-      const role = n.detail === 'moderator' ? 'moderator' : n.detail === 'redaktoer' ? 'redaktør' : 'administrator';
-      body = `${actor?.name ?? 'Nogen'} tilføjede dig som ${role} på ${pg?.name ?? 'en side'}`;
-      if (pg?.handle) {
-        url = `/sider/${pg.handle}`;
-        tag = `n-page-${n.page_id}`;
-      }
+      const r = String(n.detail ?? '').split(':')[0];
+      const role = r === 'moderator' ? 'moderator' : r === 'redaktoer' ? 'redaktør' : 'administrator';
+      const page = pg?.name ?? 'en side';
+      const who = actor?.name ?? 'Nogen';
+      body =
+        n.type === 'page_invite'
+          ? `${who} inviterer dig til at være ${role} på ${page}. Godkend eller afvis under notifikationer.`
+          : n.type === 'page_invite_accepted'
+            ? `${who} er nu ${role} på ${page}`
+            : `${who} tilføjede dig som ${role} på ${page}`;
+      // Invitationer besvares under notifikationer; ellers åbnes siden
+      url = n.type === 'page_invite' ? '/notifikationer' : pg?.handle ? `/sider/${pg.handle}` : '/notifikationer';
+      tag = `n-${n.type}-${n.page_id}`;
     }
     else if (texts[n.type]) body = `${actor?.name ?? 'Nogen'} ${texts[n.type]}`;
     else return json({ ignored: true });
-    if (n.type !== 'page_role') url = n.post_id ? `/opslag/${n.post_id}` : n.type.startsWith('follow') || n.type === 'mention_bio' ? (actor ? `/bruger/${actor.username}` : '/notifikationer') : '/notifikationer';
-    if (n.type !== 'page_role') tag = `n-${n.type}-${n.post_id ?? n.actor_id ?? ''}`;
+    if (!pageTypes.includes(n.type)) url = n.post_id ? `/opslag/${n.post_id}` : n.type.startsWith('follow') || n.type === 'mention_bio' ? (actor ? `/bruger/${actor.username}` : '/notifikationer') : '/notifikationer';
+    if (!pageTypes.includes(n.type)) tag = `n-${n.type}-${n.post_id ?? n.actor_id ?? ''}`;
   } else if (p.table === 'ring') {
     // Nogen ringer: kort levetid (et opkald, der er slut, skal ikke dukke op senere)
     const r = p.record;

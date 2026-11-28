@@ -40,9 +40,13 @@ check('page_cards viser min rolle', card?.my_role === 'admin', JSON.stringify(ca
 
 // Tilføj personer
 const { error: a1 } = await anna.c.rpc('add_page_member', { page: page.id, username: bo.username, role: 'redaktoer' });
-check('Anna tilføjer Bo som redaktør', !a1, a1?.message);
+check('Anna inviterer Bo som redaktør', !a1, a1?.message);
 const { error: a2 } = await anna.c.rpc('add_page_member', { page: page.id, username: '@' + cille.username, role: 'moderator' });
-check('Anna tilføjer Cille som moderator (med @)', !a2, a2?.message);
+check('Anna inviterer Cille som moderator (med @)', !a2, a2?.message);
+// Invitationerne godkendes (se page-invites.test.mjs for afvisning og tilbagetrækning)
+const { error: acc1 } = await bo.c.rpc('accept_page_invite', { page: page.id });
+const { error: acc2 } = await cille.c.rpc('accept_page_invite', { page: page.id });
+check('Bo og Cille godkender invitationen', !acc1 && !acc2, acc1?.message ?? acc2?.message);
 const { error: a3 } = await bo.c.rpc('add_page_member', { page: page.id, username: dan.username, role: 'admin' });
 check('Redaktør kan ikke tilføje personer', !!a3);
 const { error: a4 } = await anna.c.rpc('add_page_member', { page: page.id, username: bo.username, role: 'moderator' });
@@ -53,8 +57,8 @@ const { error: a6 } = await anna.c.rpc('add_page_member', { page: page.id, usern
 check('Barn under forældrekontrol kan ikke tilføjes', !!a6 && /forældrekontrol/.test(a6.message), a6?.message);
 const { error: a7 } = await anna.c.from('page_admins').insert({ page_id: page.id, user_id: kid.id, role: 'moderator' });
 check('Barn kan heller ikke tilføjes direkte', !!a7);
-const { data: n } = await admin.from('notifications').select('type, detail, page_id').eq('user_id', bo.id).eq('type', 'page_role');
-check('Bo får en notifikation om rollen', n?.[0]?.detail === 'redaktoer' && n?.[0]?.page_id === page.id, JSON.stringify(n));
+const { data: n } = await admin.from('notifications').select('type, detail, page_id').eq('user_id', bo.id).eq('type', 'page_invite');
+check('Bo fik en invitation som notifikation', n?.[0]?.detail === 'redaktoer:godkendt' && n?.[0]?.page_id === page.id, JSON.stringify(n));
 
 // Skrive som siden
 const { data: bp, error: b1 } = await bo.c.from('posts').insert({ author_id: bo.id, text: 'Fra redaktøren', page_id: page.id }).select().single();
