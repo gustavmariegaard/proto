@@ -84,7 +84,10 @@
       [
         "expo-router",
         {
-          "asyncRoutes": false
+          "asyncRoutes": {
+            "web": "production",
+            "default": "development"
+          }
         }
       ],
       "expo-status-bar",

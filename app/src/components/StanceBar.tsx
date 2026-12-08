@@ -17,6 +17,11 @@ export function StanceBar({ postId, userId, initial }: { postId: string; userId:
   const [peek, setPeek] = useState(false);
   const [counts, setCounts] = useState<{ agree: number; disagree: number } | null>(null);
   const open = !!mine || peek;
+  // Nye data fra serveren (fx når debatten hentes igen): følg dem uden at bygge kortet forfra
+  useEffect(() => {
+    setMine(initial);
+    setCounts(null);
+  }, [initial]);
 
   useEffect(() => {
     if (open && !counts) stanceCounts(postId).then(setCounts);

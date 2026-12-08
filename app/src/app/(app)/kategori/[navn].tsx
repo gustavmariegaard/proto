@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MintTile } from '@/components/CreateFlow';
 import { Icon } from '@/components/Icon';
@@ -150,6 +150,10 @@ export default function Category() {
       <FlatList
         data={posts ?? []}
         keyExtractor={(p) => p.id}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS !== 'web'}
         contentContainerStyle={[s.list, { paddingBottom: 32 + insets.bottom }]}
         ListHeaderComponent={header}
         ListHeaderComponentStyle={{ marginBottom: 14 }}

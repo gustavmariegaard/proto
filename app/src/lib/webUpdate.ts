@@ -10,6 +10,13 @@ export function setupAutoUpdate() {
   const current = Array.from(document.scripts).find((s) => s.src.includes('/_expo/'));
   if (!current) return;
   const base = current.src.slice(0, current.src.indexOf('_expo/'));
+  // Kun de scripts, siden startede med (index.html). Skærme, der hentes senere (opdelt kode), tæller ikke med.
+  // (index.html's egne scripts har "defer"; skærme hentet senere har ikke)
+  const initial = Array.from(document.scripts)
+    .filter((sc) => sc.defer)
+    .map((sc) => sc.src)
+    .filter((src) => src.includes('/_expo/static/js/web/'))
+    .map((src) => src.slice(src.indexOf('_expo/')).split('?')[0]);
   let pending = false;
 
   // Genindlæs med en ny adresse, så telefonen ikke giver os den gamle kopi igen. Højst én gang i minuttet.
@@ -32,11 +39,7 @@ export function setupAutoUpdate() {
       if (!res.ok) return;
       const html = await res.text();
       // Ny version = en af de scripts, siden kører med nu, findes ikke længere i den udgivne side
-      const now = Array.from(document.scripts)
-        .map((sc) => sc.src)
-        .filter((src) => src.includes('/_expo/static/js/web/'))
-        .map((src) => src.slice(src.indexOf('_expo/')).split('?')[0]);
-      if (now.length && html.includes('_expo/static/js/web/') && now.some((f) => !html.includes(f))) pending = true;
+      if (initial.length && html.includes('_expo/static/js/web/') && initial.some((f) => !html.includes(f))) pending = true;
     } catch {
       /* Intet netværk: prøv igen senere */
     }

@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, RefreshControl, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, RefreshControl, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, Platform } from 'react-native';
 import { Glass } from '@/components/Glass';
 import { MomentBubble } from '@/components/MomentBubble';
 import { PostCard } from '@/components/PostCard';
@@ -195,6 +195,10 @@ export default function Home() {
         <FlatList
           data={posts ?? []}
           keyExtractor={(p) => p.id}
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS !== 'web'}
           renderItem={({ item }) => <PostCard post={item} feed onRemoved={() => setPosts((l) => l?.filter((x) => x.id !== item.id) ?? null)} />}
           ListHeaderComponent={header}
           ListHeaderComponentStyle={{ marginBottom: 14 }}

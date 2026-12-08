@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View, Platform } from 'react-native';
 import { IconButton } from '@/components/IconButton';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { PostCard } from '@/components/PostCard';
@@ -34,8 +34,6 @@ function PersonDebate() {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [muted, setMuted] = useState<{ id: string; name: string } | null>(null);
-  // Skifter ved hver indlæsning, så kortene (stemmer og noter) hentes på ny, når man kommer tilbage
-  const [tick, setTick] = useState(0);
   const [editing, setEditing] = useState(false);
   // Interesser: debatten om dine emner. Følger: det, dit netværk skriver, kommenterer og stemmer på (som Flicks).
   const [mode, setMode] = useState<'interesser' | 'foelger'>('interesser');
@@ -55,7 +53,6 @@ function PersonDebate() {
     ]);
     setInterests(i as Interest[]);
     setPosts(((p ?? []) as Post[]).map(normalize));
-    setTick((t) => t + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me.id, mode, pageId]);
 
@@ -140,7 +137,11 @@ function PersonDebate() {
       <TopBar />
       <FlatList
         data={posts ?? []}
-        keyExtractor={(p) => `${p.id}-${tick}`}
+        keyExtractor={(p) => p.id}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS !== 'web'}
         contentContainerStyle={s.list}
         ListHeaderComponent={header}
         ListHeaderComponentStyle={{ marginBottom: 14 }}

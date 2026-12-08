@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { imageSource } from '@/lib/media';
 import { deletePost, hidePost, muteInDebate, setLike, setSaved, blockUser } from '@/lib/posts';
@@ -36,7 +36,13 @@ type Props = {
 };
 
 /** Opslag i feedet (prototypens PostCard). Debat: enig/uenig og fællesskabsnote. Ellers hjerter. */
-export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
+/**
+ * Kortet tegnes kun igen, når selve opslaget (eller visningen) ændrer sig – ikke hver gang listen omkring det gør.
+ * onRemoved/onComments sammenlignes ikke: de bruger kun opslagets id og listernes egne setState.
+ */
+export const PostCard = memo(PostCardInner, (a, b) => a.post === b.post && a.feed === b.feed && !!a.onComments === !!b.onComments);
+
+function PostCardInner({ post, onRemoved, onComments, feed = false }: Props) {
   const me = useMe();
   // Analytics: opslaget er vist
   useEffect(() => trackView(post.id, post.author_id, me.id), [post.id, post.author_id, me.id]);
@@ -53,6 +59,13 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
   const [likes, setLikes] = useState(post.likes);
   const [comments, setComments] = useState(post.comments);
   const [saved, setSavedState] = useState(post.saved);
+  // Nye data fra serveren: opdatér tallene uden at bygge kortet forfra
+  useEffect(() => {
+    setLiked(post.liked);
+    setLikes(post.likes);
+    setComments(post.comments);
+    setSavedState(post.saved);
+  }, [post.liked, post.likes, post.comments, post.saved]);
   const [menu, setMenu] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [ratio, setRatio] = useState(1);
