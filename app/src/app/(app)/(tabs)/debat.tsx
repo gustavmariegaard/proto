@@ -155,7 +155,9 @@ function PersonDebate() {
                   ? 'Dem, siden følger, har ikke deltaget i debatten endnu.'
                   : 'Dem, du følger, har ikke deltaget i debatten endnu.'
                 : pageId
-                  ? 'Ingen opslag om sidens interesser lige nu. Tilføj flere interesser til siden.'
+                  ? interests.some((i) => i.active)
+                    ? 'Ingen opslag om sidens interesser lige nu. Tilføj flere interesser til siden.'
+                    : 'Siden har ingen interesser endnu. Tryk på ikonet øverst for at vælge, hvad siden vil følge med i.'
                   : 'Ingen opslag om dine interesser lige nu. Prøv at følge flere.'}
             </T>
           )

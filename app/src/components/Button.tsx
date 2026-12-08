@@ -39,8 +39,8 @@ export function Button({ title, children, variant = 'primary', icon, iconSize = 
   const fg =
     variant === 'primary'
       ? color.textOnAction
-      : variant === 'highlight'
-        ? color.textOnHighlight
+      : variant === 'highlight' || variant === 'accent'
+        ? color.onButtonGreen
         : variant === 'danger'
           ? color.danger
           : color.textPrimary;
@@ -91,10 +91,10 @@ const s = StyleSheet.create({
   },
   primary: { backgroundColor: color.actionPrimary },
   secondary: { backgroundColor: color.bgSurface, borderColor: color.borderStrong },
-  highlight: { backgroundColor: color.accentHighlight },
+  highlight: { backgroundColor: color.buttonGreen },
   ghost: { backgroundColor: 'transparent' },
   danger: { backgroundColor: 'transparent' },
-  accent: { backgroundColor: color.accent, minHeight: 54 },
+  accent: { backgroundColor: color.buttonGreen, minHeight: 54 },
   outlineLight: { backgroundColor: color.bgSurface, borderWidth: 1.5, borderColor: color.borderStrong, minHeight: 54 },
   ghostLight: { backgroundColor: 'transparent', paddingHorizontal: 12 },
   block: { alignSelf: 'stretch' },

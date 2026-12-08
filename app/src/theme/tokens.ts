@@ -116,6 +116,9 @@ const light = {
   avatarRoseFg: palette.ink700,
   // Ældre navne (bruges rundt i appen)
   accent: palette.green500,
+  /** Grønne hovedknapper (Del opslag, Opret konto …) og deres tekst */
+  buttonGreen: palette.green500,
+  onButtonGreen: palette.ink900,
   accentBg: palette.green300,
   noteBg: palette.green100,
   noteText: palette.green900,
@@ -154,6 +157,9 @@ const light = {
 const MINT_TINT = 'rgba(33,241,168,0.12)';
 const MINT_EDGE = 'rgba(33,241,168,0.28)';
 const dark: Partial<Record<keyof typeof light, string>> = {
+  // Grønne knapper: lidt dybere grøn med sort tekst, så de ikke blænder på sort
+  buttonGreen: '#17c48a',
+  onButtonGreen: '#000000',
   gray100: '#16181c',
   gray150: '#202327',
   gray200: '#2f3336',
