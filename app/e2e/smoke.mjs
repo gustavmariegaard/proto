@@ -204,9 +204,10 @@ await check('Sidens følgere og følger', async () => {
   await page.waitForTimeout(800);
 });
 await check('Debat som side', async () => {
-  // Bekræftede sider deltager i Offentlig debat
+  // En side uden interesser ser ikke hele debatten, men en opfordring til at vælge interesser
   await go('/debat');
-  await see('Skal vi have flere cykelstier?');
+  await see('Siden har ingen interesser endnu');
+  if (await page.getByText('Skal vi have flere cykelstier?').filter({ visible: true }).count()) throw new Error('siden ser hele debatten');
 });
 await check('Torvet som side', async () => {
   await go('/torvet');
