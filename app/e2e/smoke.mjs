@@ -161,7 +161,10 @@ await check('Skift til siden (menuen)', async () => {
 await check('Hjem som side', async () => {
   await go('/profil');
   await go('/');
+  // Sidens opslag ligger under Sider
+  await page.getByRole('tablist', { name: 'Vis opslag fra' }).getByRole('tab', { name: 'Sider' }).click();
   await see('Første opslag fra siden');
+  await page.getByRole('tablist', { name: 'Vis opslag fra' }).getByRole('tab', { name: 'Profiler' }).click();
 });
 await check('Profil som side', async () => {
   await go('/profil');
@@ -169,17 +172,22 @@ await check('Profil som side', async () => {
   await see('Rediger side');
 });
 await check('Debat som side', async () => {
+  // Bekræftede sider deltager i Offentlig debat
   await go('/debat');
-  await see('Debatten er for personer');
+  await see('Skal vi have flere cykelstier?');
+});
+await check('Torvet som side', async () => {
+  await go('/torvet');
+  await see('Torvet er for personer');
 });
 await check('Indstillinger som side', async () => {
   await go('/indstillinger');
   await see('Roller og adgang');
 });
 await check('Skift tilbage til personlig profil', async () => {
-  await go('/debat');
+  await go('/torvet');
   await page.getByRole('button', { name: /Skift til Test/ }).click();
-  await see('Skal vi have flere cykelstier?');
+  await see('Sælg noget');
 });
 
 await browser.close();

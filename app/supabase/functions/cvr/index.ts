@@ -194,7 +194,13 @@ Deno.serve(async (req) => {
     const url = new URL(req.url);
     const country = (url.searchParams.get('land') ?? 'dk') as Country;
     if (!['dk', 'no', 'se'].includes(country)) return json({ ok: false, status: 'fejl', message: 'Ukendt land.' }, 400);
-    const r = await lookup(country, url.searchParams.get('nr') ?? '');
+    const nr = clean(url.searchParams.get('nr') ?? '');
+    const r = await lookup(country, nr);
+    // Bruges nummeret allerede af en bekræftet side? (offentlig oplysning: bekræftede sider viser deres nummer)
+    if (r.ok) {
+      const { data: taken } = await supabase.from('pages').select('id').eq('org_country', country).eq('org_number', nr).not('verified_at', 'is', null).limit(1);
+      if (taken?.length) return json({ ok: false, status: 'fejl', name: r.name, message: 'Nummeret bruges allerede af en side på ciircle. Kontakt sidens administrator, hvis I skal have adgang.' }, 409);
+    }
     return json(r, r.status === 'fejl' ? 404 : 200);
   } catch (e) {
     return json({ ok: false, status: 'manuel', message: 'Noget gik galt. Prøv igen.', error: String(e) }, 500);

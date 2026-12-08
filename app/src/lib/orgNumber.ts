@@ -70,7 +70,7 @@ const fn = `${SUPABASE_URL}/functions/v1/cvr`;
 export async function lookupOrg(country: OrgCountry, nr: string): Promise<OrgLookup> {
   try {
     const res = await fetch(`${fn}?land=${country}&nr=${cleanNumber(nr)}`);
-    if (!res.ok && res.status !== 404 && res.status !== 400) throw new Error(String(res.status));
+    if (!res.ok && res.status !== 404 && res.status !== 400 && res.status !== 409) throw new Error(String(res.status));
     return (await res.json()) as OrgLookup;
   } catch {
     return { ok: false, status: 'manuel', message: 'Registret kunne ikke nås lige nu. Siden kan oprettes og bekræftes bagefter.' };

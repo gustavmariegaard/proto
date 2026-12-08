@@ -79,9 +79,10 @@ $$;
 grant execute on function public.page_is_live(uuid) to authenticated;
 
 -- Appen kan ikke selv bekræfte en side: kun service role (Edge Function "cvr") og databasens ejer (SQL Editor)
-create or replace function public.protect_page_verification() returns trigger language plpgsql security definer set search_path = public as $$
+-- (Kører med den kaldendes rolle: authenticated fra appen, service_role fra Edge Function, postgres i SQL Editor)
+create or replace function public.protect_page_verification() returns trigger language plpgsql security invoker set search_path = public as $$
 declare
-  trusted boolean := coalesce(auth.role(), '') = 'service_role' or current_user in ('postgres', 'supabase_admin');
+  trusted boolean := current_user in ('service_role', 'postgres', 'supabase_admin');
 begin
   if trusted then
     return new;

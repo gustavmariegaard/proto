@@ -70,6 +70,8 @@ check('Ikke-medlem ser ikke opslag i privat gruppe', r.data?.length === 0);
 
 // Sider
 const { data: page } = await anna.c.from('pages').insert({ handle: `bib${Date.now() % 100000}`, name: 'Biblioteket', category: 'Kultur', created_by: anna.id }).select().single();
+// Sider skal bekræftes med CVR-nummer (gøres af Edge Function "cvr" med service role)
+if (page) await admin.from('pages').update({ verification: 'register', verified_at: new Date().toISOString() }).eq('id', page.id);
 r = await anna.c.from('page_cards').select('i_admin, followers').eq('id', page.id).single();
 check('Opretteren er administrator af siden', r.data?.i_admin === true && Number(r.data.followers) === 0, JSON.stringify(r));
 await emil.c.from('page_follows').insert({ page_id: page.id, user_id: emil.id });

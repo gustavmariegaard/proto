@@ -34,6 +34,8 @@ const kid = await user('Karl Barn', 'karl');
 await admin.from('guardian_links').insert({ guardian_id: anna.id, child_id: kid.id, code: 'K' + String(Date.now()).slice(-5), status: 'aktiv' });
 
 const { data: page, error: pe } = await anna.c.from('pages').insert({ handle: `klub${Date.now() % 100000}`, name: 'Klubben', created_by: anna.id }).select().single();
+// Sider skal bekræftes med CVR-nummer (gøres af Edge Function "cvr" med service role)
+if (page) await admin.from('pages').update({ verification: 'register', verified_at: new Date().toISOString() }).eq('id', page.id);
 check('Anna opretter en side og bliver admin', !pe && !!page, pe?.message);
 const { data: card } = await anna.c.from('page_cards').select('my_role').eq('id', page.id).single();
 check('page_cards viser min rolle', card?.my_role === 'admin', JSON.stringify(card));

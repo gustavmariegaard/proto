@@ -63,6 +63,8 @@ check('Man kan ikke lægge andres moments i sin highlight', !!foreign);
 
 // Side-moment under Interesser
 const { data: page } = await anna.c.from('pages').insert({ handle: 'side' + (Date.now() % 100000), name: 'Kulturhuset', created_by: anna.id }).select().single();
+// Sider skal bekræftes med CVR-nummer (gøres af Edge Function "cvr" med service role)
+if (page) await admin.from('pages').update({ verification: 'register', verified_at: new Date().toISOString() }).eq('id', page.id);
 const { error: pme } = await lars.c.from('moments').insert({ author_id: lars.id, page_id: page.id, text: 'Falsk' });
 check('Kun sidens admins kan lave moments som siden', !!pme);
 await anna.c.from('moments').insert({ author_id: anna.id, page_id: page.id, text: 'Koncert i aften' });

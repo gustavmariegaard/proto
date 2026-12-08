@@ -35,6 +35,8 @@ const post = must(await b.c.from('posts').insert({ author_id: b.id, text: 'Hej f
 must(await b.c.from('posts').insert({ author_id: b.id, kind: 'debat', text: 'Skal vi have flere cykelstier?', tags: ['Klima'] }), 'debat');
 must(await a.c.from('comments').insert({ post_id: post.id, author_id: a.id, text: 'Fedt!' }), 'kommentar');
 const page = must(await a.c.from('pages').insert({ handle: `testside${stamp}`, name: 'Testsiden', category: 'Sport', bio: 'En side til test', created_by: a.id }).select().single(), 'side');
+// Sider bekræftes med CVR-nummer (Edge Function "cvr" gør det med service role)
+must(await admin.from('pages').update({ verification: 'register', verified_at: new Date().toISOString(), org_name: 'Testsiden ApS' }).eq('id', page.id).select(), 'bekræft side');
 must(await a.c.from('posts').insert({ author_id: a.id, page_id: page.id, text: 'Første opslag fra siden' }), 'sideopslag');
 const conv = must(await a.c.rpc('start_conversation', { member_ids: [b.id] }), 'samtale');
 must(await b.c.from('messages').insert({ conversation_id: conv, sender_id: b.id, body: 'Hej Test!' }), 'besked');

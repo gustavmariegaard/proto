@@ -144,6 +144,8 @@ check('Efter godkendelse kan medlemmet se opslaget', r.data.length === 1);
 
 // Sider: følg og Interesser-feed
 const { data: page, error: pge } = await anna.c.from('pages').insert({ handle: 'kulturhuset' + (Date.now() % 10000), name: 'Kulturhuset', created_by: anna.id }).select().single();
+// Sider skal bekræftes med CVR-nummer (gøres af Edge Function "cvr" med service role)
+if (page) await admin.from('pages').update({ verification: 'register', verified_at: new Date().toISOString() }).eq('id', page.id);
 check('Anna kan oprette en side', !pge, pge?.message);
 const { error: pagePostErr } = await lars2.c.from('posts').insert({ author_id: lars2.id, text: 'Falsk side', page_id: page.id });
 check('Kun sidens administratorer kan skrive som siden', !!pagePostErr);

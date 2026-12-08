@@ -49,7 +49,7 @@ export const FlickItem = memo(function FlickItem({ flick, height, bottomInset, t
   const path = flick.image_paths[0];
 
   return (
-    <View style={{ height, backgroundColor: '#000', overflow: 'hidden' }} accessibilityLabel={`${flick.author_name}: ${flick.text}`}>
+    <View style={{ height, backgroundColor: '#000', overflow: 'hidden' }} accessibilityLabel={`${flick.page_name ?? flick.author_name}: ${flick.text}`}>
       {path && flick.media_type === 'video' ? (
         <VideoView path={path} active={active && !hidden} />
       ) : path ? (
@@ -157,9 +157,10 @@ export const FlickItem = memo(function FlickItem({ flick, height, bottomInset, t
             c="#fff"
             style={s.textShadow}
             accessibilityRole="link"
-            onPress={() => router.push(`/bruger/${flick.author_username}`)}
+            // Flick fra en side: sidens navn og side
+            onPress={() => router.push(flick.page_handle ? `/sider/${flick.page_handle}` : `/bruger/${flick.author_username}`)}
           >
-            @{flick.author_username}
+            @{flick.page_handle ?? flick.author_username}
           </T>
           {!!flick.text && (
             <MentionText v="bodyS" c="#f5f5f4" linkColor="#fff" numberOfLines={3} style={s.textShadow}>

@@ -29,6 +29,8 @@ const bo = await user('Bo Krogh', 'bo');
 const cille = await user('Cille Dal', 'cille');
 const dan = await user('Dan Ravn', 'dan');
 const { data: page } = await anna.c.from('pages').insert({ handle: `inv${Date.now() % 100000}`, name: 'Invitationsklubben', created_by: anna.id }).select().single();
+// Sider skal bekræftes med CVR-nummer (gøres af Edge Function "cvr" med service role)
+if (page) await admin.from('pages').update({ verification: 'register', verified_at: new Date().toISOString() }).eq('id', page.id);
 
 // Invitér: ingen rolle endnu, men en invitation og en notifikation
 const { error: i1 } = await anna.c.rpc('add_page_member', { page: page.id, username: bo.username, role: 'redaktoer' });

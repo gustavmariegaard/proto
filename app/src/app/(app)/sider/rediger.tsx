@@ -14,6 +14,8 @@ import { Avatar } from '@/components/Avatar';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { color } from '@/theme/tokens';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { countries, orgLine, orgNumberProblem, orgNumberValid, verifyPage, type OrgCountry, type OrgType } from '@/lib/orgNumber';
 
 /** Rediger side: billede, navn, kategori og beskrivelse. Adressen (@navn) kan ikke ændres. Siden kan slettes. */
 export default function EditPage() {
@@ -31,7 +33,39 @@ export default function EditPage() {
   const [confirm, setConfirm] = useState(false);
   const { choose, cropper } = useAvatarPicker(setPhoto);
 
+  // Bekræftelse med CVR-/organisationsnummer
+  const [org, setOrg] = useState<{ verification: string; verified_at: string | null; org_country: string | null; org_number: string | null; org_name: string | null } | null>(null);
+  const [vCountry, setVCountry] = useState<OrgCountry>('dk');
+  const [vType, setVType] = useState<OrgType>('virksomhed');
+  const [vNr, setVNr] = useState('');
+  const [vBusy, setVBusy] = useState(false);
+  const [vMsg, setVMsg] = useState('');
+  const loadOrg = () =>
+    supabase
+      .from('pages')
+      .select('verification, verified_at, org_country, org_number, org_name, org_type')
+      .eq('id', id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!data) return;
+        setOrg(data);
+        if (data.org_country) setVCountry(data.org_country as OrgCountry);
+        if (data.org_type) setVType(data.org_type as OrgType);
+        if (data.org_number && !data.verified_at) setVNr(data.org_number);
+      });
+  const verify = async () => {
+    setVBusy(true);
+    setVMsg('');
+    const r = await verifyPage(id, vCountry, vNr, vType);
+    setVBusy(false);
+    if (!r.ok) setVMsg(r.message ?? 'Nummeret kunne ikke bekræftes.');
+    else if (r.status === 'manuel') setVMsg(r.message ?? 'Nummeret godkendes manuelt.');
+    await loadOrg();
+    await loadMyPages(me.id);
+  };
+
   useEffect(() => {
+    loadOrg();
     supabase
       .from('pages')
       .select('handle, name, category, bio, avatar_path')
@@ -107,6 +141,44 @@ export default function EditPage() {
           </View>
           <TextField label="Kategori" value={category} onChangeText={setCategory} maxLength={40} />
           <TextField label="Beskrivelse" value={bio} onChangeText={setBio} maxLength={300} multiline />
+          {/* Bekræftelse: CVR-nummer (DK) eller organisationsnummer (NO/SE) */}
+          {org && (
+            <View style={s.verify}>
+              <T v="headingS">Bekræftelse</T>
+              {org.verified_at ? (
+                <View style={s.vRow}>
+                  <MintTile icon="check" />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T v="label">Bekræftet</T>
+                    <T v="caption" c={color.textSecondary}>
+                      {orgLine(org)}
+                    </T>
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <T v="caption" c={color.textSecondary}>
+                    {org.verification === 'manuel'
+                      ? `Afventer manuel godkendelse${org.org_number ? ` af ${org.org_number}` : ''}. Andre kan ikke se siden imens.`
+                      : org.verification === 'tidligere'
+                        ? 'Sider skal nu have et CVR- eller organisationsnummer. Tilføj det her, så siden bliver bekræftet.'
+                        : 'Siden er ikke bekræftet endnu. Andre kan ikke se den, før nummeret er bekræftet.'}
+                  </T>
+                  <SegmentedControl label="Type" value={vType} onChange={setVType} options={[{ value: 'virksomhed', label: 'Virksomhed' }, { value: 'forening', label: 'Forening' }]} />
+                  <SegmentedControl label="Land" value={vCountry} onChange={setVCountry} options={countries.map((x) => ({ value: x.value, label: x.label }))} />
+                  <TextField label={countries.find((x) => x.value === vCountry)!.numberLabel} value={vNr} onChangeText={setVNr} inputMode="numeric" maxLength={14} />
+                  {!!(orgNumberProblem(vCountry, vNr) || vMsg) && (
+                    <T v="caption" c={vMsg && !orgNumberProblem(vCountry, vNr) ? color.textSecondary : color.danger}>
+                      {orgNumberProblem(vCountry, vNr) || vMsg}
+                    </T>
+                  )}
+                  <Button variant="secondary" block disabled={!orgNumberValid(vCountry, vNr)} loading={vBusy} onPress={verify}>
+                    Bekræft nummeret
+                  </Button>
+                </>
+              )}
+            </View>
+          )}
           {!!error && (
             <T v="bodyS" c={color.danger}>
               {error}
@@ -143,6 +215,8 @@ export default function EditPage() {
 }
 
 const s = StyleSheet.create({
+  verify: { alignSelf: 'stretch', gap: 10, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.bgSurface },
+  vRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   current: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   locked: { alignSelf: 'stretch', gap: 2, paddingVertical: 10, paddingHorizontal: 18, borderRadius: 16, backgroundColor: color.bgSubtle },
   confirm: { alignItems: 'center', gap: 10, paddingTop: 8, paddingHorizontal: 20, paddingBottom: 24 },

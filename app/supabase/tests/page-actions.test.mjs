@@ -31,6 +31,8 @@ const cille = await user('Cille Dal', 'cille'); // moderator på siden
 const dan = await user('Dan Lund', 'dan'); // ingen rolle
 
 const { data: page, error: pe } = await anna.c.from('pages').insert({ handle: `cykel${Date.now() % 100000}`, name: 'Cykelnørderne', created_by: anna.id }).select().single();
+// Sider skal bekræftes med CVR-nummer (gøres af Edge Function "cvr" med service role)
+if (page) await admin.from('pages').update({ verification: 'register', verified_at: new Date().toISOString() }).eq('id', page.id);
 check('side oprettet', !pe && !!page, pe?.message);
 await admin.from('page_admins').insert({ page_id: page.id, user_id: cille.id, role: 'moderator' });
 
