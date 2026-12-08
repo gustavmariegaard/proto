@@ -18,9 +18,10 @@ function readSchemePref(): SchemePref {
       if (v === 'lys' || v === 'moerk' || v === 'system') return v;
     }
   } catch {
-    /* Privat browser uden lager: lys */
+    /* Privat browser uden lager: følg telefonen */
   }
-  return 'lys';
+  // Intet valg endnu: følg telefonen
+  return 'system';
 }
 
 /** Er telefonen/browseren sat til mørk? */
@@ -35,7 +36,8 @@ export function systemIsDark() {
 
 /**
  * Er man logget ind? (web: Supabase gemmer sessionen som "sb-…-auth-token" i localStorage eller sessionStorage).
- * Log ind, opret konto og velkomst er altid lyse: udseendet vælges først i appen.
+ * Logget ud (forside, log ind, opret konto) følger appen altid telefonens indstilling;
+ * logget ind gælder ens eget valg under Indstillinger → Udseende.
  */
 export function hasStoredSession() {
   if (Platform.OS !== 'web') return true;
@@ -54,10 +56,10 @@ export function hasStoredSession() {
 
 /** Valget, som det var, da appen startede */
 export const schemePref: SchemePref = readSchemePref();
-/** Ville valget give mørk (uanset om man er logget ind)? */
+/** Ville ens eget valg give mørk (gælder, når man er logget ind)? */
 export const prefersDark = schemePref === 'moerk' || (schemePref === 'system' && systemIsDark());
-/** Kører appen i mørk tilstand lige nu? Kun når man er logget ind. */
-export const darkMode = prefersDark && hasStoredSession();
+/** Kører appen i mørk tilstand lige nu? Logget ind: ens valg. Logget ud: telefonens indstilling. */
+export const darkMode = hasStoredSession() ? prefersDark : systemIsDark();
 
 /** Primitiver (--white, --gray-*, --ink-*, --green-*) */
 export const palette = {

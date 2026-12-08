@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect } from 'react';
 import { DevSettings, Platform } from 'react-native';
-import { darkMode, SCHEME_KEY, schemePref, systemIsDark, type SchemePref } from '@/theme/tokens';
+import { darkMode, hasStoredSession, SCHEME_KEY, schemePref, systemIsDark, type SchemePref } from '@/theme/tokens';
 
 /*
  * Udseende: lys, mørk eller følg telefonen.
@@ -36,7 +36,8 @@ export async function setScheme(pref: SchemePref) {
  */
 export function useFollowSystemScheme() {
   useEffect(() => {
-    if (schemePref !== 'system') return;
+    // Følger telefonen: ved "Følg telefonen" og altid, når man er logget ud
+    if (schemePref !== 'system' && hasStoredSession()) return;
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia) {
       const mq = window.matchMedia('(prefers-color-scheme: dark)');
       const onChange = () => {
