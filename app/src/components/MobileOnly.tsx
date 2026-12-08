@@ -28,6 +28,8 @@ export function MobileOnly({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('resize', check);
   }, []);
   if (phone) return <>{children}</>;
+  // Computer: fjern startskærmen med det samme (appen selv starter ikke her)
+  if (typeof window !== 'undefined') (window as unknown as { __ciircleReady?: () => void }).__ciircleReady?.();
   return <DesktopNotice />;
 }
 
