@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { NotForPages } from '@/components/NotForPages';
 import { useState } from 'react';
 import { useAvatarPicker } from '@/components/AvatarCropper';
 import { Button } from '@/components/Button';
@@ -16,7 +17,7 @@ const visibility = [
 ] as const;
 
 /** Opret gruppe (prototypens NewGroup) */
-export default function NewGroup() {
+function NewGroup() {
   const me = useMe();
   const [photo, setPhoto] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -64,5 +65,14 @@ export default function NewGroup() {
       </Button>
       {cropper}
     </MoreScreen>
+  );
+}
+
+/** Kun for personer: som side vises en forklaring */
+export default function NewGroupRoute() {
+  return (
+    <NotForPages what="grupper" title="Grupper">
+      <NewGroup />
+    </NotForPages>
   );
 }

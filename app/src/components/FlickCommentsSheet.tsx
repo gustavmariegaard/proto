@@ -1,17 +1,20 @@
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, type TextInput, View } from 'react-native';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { ago } from '@/lib/time';
-import { color, font, TAP } from '@/theme/tokens';
+import { color, TAP } from '@/theme/tokens';
 import { Avatar } from './Avatar';
+import { CommentComposer, CommentImage, type PickedImage } from './CommentComposer';
+import { MentionText } from './MentionText';
+import { hasLink, LINK_MESSAGE } from '@/lib/links';
+import { uploadImage } from '@/lib/media';
 import type { CommentRow } from './CommentsSheet';
 import { CommentSort, sortThreads, type CommentOrder } from './CommentSort';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 import { T } from './T';
-import { noOutline } from './TextField';
 
 type Props = { postId: string | null; onClose: () => void; onCount?: (n: number) => void };
 
@@ -28,7 +31,12 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
   const [order, setOrder] = useState<CommentOrder>('relevante');
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<CommentRow | null>(null);
+  const [image, setImage] = useState<PickedImage | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  // Skjult, mens en profil ligger ovenpå; samme flick og tråd igen ved "tilbage"
+  const focused = useIsFocused();
 
   const load = useCallback(async () => {
     if (!postId) return [];
@@ -44,16 +52,29 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
     setExpanded([]);
     setReplyTo(null);
     setText('');
+    setImage(null);
+    setError('');
     load();
   }, [load]);
 
   const send = async () => {
     const t = text.trim();
-    if (!t || !postId) return;
+    if ((!t && !image) || !postId || sending || hasLink(t)) return;
+    setSending(true);
+    setError('');
     // Kun én tråd-dybde: svar på et svar hænger under den øverste kommentar
     const parent = replyTo ? (replyTo.parent_id ?? replyTo.id) : null;
-    const { error } = await supabase.from('comments').insert({ post_id: postId, author_id: me.id, parent_id: parent, text: t });
-    if (error) return;
+    try {
+      const image_path = image ? await uploadImage(me.id, image.uri, image.mime) : null;
+      const { error: e } = await supabase.from('comments').insert({ post_id: postId, author_id: me.id, parent_id: parent, text: t, ...(image_path ? { image_path } : {}) });
+      if (e) throw e;
+    } catch (e) {
+      setSending(false);
+      setError(/link/i.test(String((e as { message?: string })?.message)) ? LINK_MESSAGE : 'Kommentaren kunne ikke sendes. Prøv igen.');
+      return;
+    }
+    setSending(false);
+    setImage(null);
     setText('');
     setReplyTo(null);
     if (parent) setExpanded((e) => (e.includes(parent) ? e : [...e, parent]));
@@ -90,17 +111,16 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
               v="headingS"
               numberOfLines={1}
               accessibilityRole="link"
-              onPress={() => {
-                onClose();
-                router.push(`/bruger/${c.author_username}`);
-              }}
+              // Arket lukkes ikke: det skjules, mens profilen er åben, og står klar igen ved "tilbage"
+              onPress={() => router.push(`/bruger/${c.author_username}`)}
             >
               {c.author_name}
             </T>
             <T v="caption" c={color.textSecondary}>
               @{c.author_username} · {ago(c.created_at)}
             </T>
-            <T v="bodyS">{c.text}</T>
+            {!!c.text && <MentionText v="bodyS">{c.text}</MentionText>}
+            {!!c.image_path && <CommentImage path={c.image_path} label={c.author_name} />}
             <View style={s.actions}>
               <Pressable accessibilityRole="button" onPress={() => reply(c)} hitSlop={hit}>
                 <T v="captionStrong" c={color.textSecondary}>
@@ -150,7 +170,7 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
 
   return (
     <Sheet
-      open={!!postId}
+      open={!!postId && focused}
       onClose={onClose}
       title="Kommentarer"
       dim
@@ -159,36 +179,23 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
       halfMax={0.72}
       initialSize="half"
       footer={
-        <View style={s.composer}>
-          <Avatar name={me.name} path={me.avatar_path} />
-          <TextInput
-            ref={input}
-            style={[s.field, noOutline]}
-            placeholder="Tilføj en kommentar"
-            placeholderTextColor={color.textSecondary}
-            accessibilityLabel="Tilføj en kommentar"
-            value={text}
-            onChangeText={(t) => {
-              setText(t);
-              if (!t) setReplyTo(null);
-            }}
-            onSubmitEditing={send}
-            returnKeyType="send"
-            enterKeyHint="send"
-            maxLength={1000}
-          />
-          {/* Send-knap (samme som i beskeder): aktiv, når der er skrevet noget */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Send kommentar"
-            accessibilityState={{ disabled: !text.trim() }}
-            disabled={!text.trim()}
-            onPress={send}
-            style={({ pressed }) => [s.send, !text.trim() && s.sendOff, pressed && { transform: [{ scale: 0.94 }] }]}
-          >
-            <Icon name="arrow-up" size={20} stroke={2.5} color={text.trim() ? color.ink900 : color.textSecondary} />
-          </Pressable>
-        </View>
+        <CommentComposer
+          inputRef={input}
+          value={text}
+          onChange={(t) => {
+            setText(t);
+            setError('');
+            if (!t) setReplyTo(null);
+          }}
+          image={image}
+          onImage={setImage}
+          onSend={send}
+          sending={sending}
+          error={error}
+          placeholder="Tilføj en kommentar"
+          avatarName={me.name}
+          avatarPath={me.avatar_path}
+        />
       }
     >
       <View style={s.sort}>
@@ -218,20 +225,4 @@ const s = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 4 },
   actions: { flexDirection: 'row', gap: 16 },
   like: { alignItems: 'center', gap: 2, minWidth: TAP, minHeight: TAP, marginTop: -2, marginRight: -12 },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accent },
-  sendOff: { backgroundColor: color.bgSubtle },
-  field: {
-    flex: 1,
-    minWidth: 0,
-    height: 44,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: color.borderStrong,
-    borderRadius: 22,
-    backgroundColor: color.bgSurface,
-    color: color.textPrimary,
-    fontFamily: font.body,
-    fontSize: 16,
-  },
 });

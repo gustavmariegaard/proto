@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { NotForPages } from '@/components/NotForPages';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -24,7 +25,7 @@ type Full = ListingRow & { lat: number; lng: number; seller_since: string };
 const reportReasons = ['Svindel eller snyd', 'Forbudt vare', 'Vildledende annonce', 'Allerede solgt', 'Andet'];
 
 /** Annonce på Torvet (fuld skærm, prototypens ListingDetail). Rute: /torvet/[id] */
-export default function ListingDetail() {
+function ListingDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
   const insets = useSafeAreaInsets();
@@ -565,3 +566,12 @@ const s = StyleSheet.create({
   menu: { paddingHorizontal: 8, paddingBottom: 16 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 12, borderRadius: radius.md },
 });
+
+/** Kun for personer: som side vises en forklaring */
+export default function ListingDetailRoute() {
+  return (
+    <NotForPages what="torvet" title="Torvet">
+      <ListingDetail />
+    </NotForPages>
+  );
+}

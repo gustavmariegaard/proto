@@ -6,7 +6,7 @@ import { useVideoPlayer, VideoView as ExpoVideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { closeTo } from '@/components/CreateParts';
-import { AddTile, CreateButton, CreateLabel, CreateShell, createField, MediaFrame, OptionRow } from '@/components/CreateFlow';
+import { AddTile, CreateButton, CreateLabel, CreateShell, createField, MediaFrame, MintTile, OptionRow } from '@/components/CreateFlow';
 import { CreateTagInput } from '@/components/CreateTagInput';
 import type { IconName } from '@/components/Icon';
 import { MentionSuggest } from '@/components/MentionSuggest';
@@ -64,12 +64,15 @@ function CreatePost() {
   const { acting } = useActingAs(me.id);
   // Moderatorer kan ikke skrive som siden: så skrives opslaget som dig selv
   const sideId = params.side ?? (acting.kind === 'side' && canPost(acting.role) && !params.gruppe && !params.begivenhed ? acting.id : undefined);
-  const placeKind: PlaceKind | null = params.gruppe ? 'gruppe' : params.begivenhed ? 'begivenhed' : sideId ? 'side' : null;
-  const [placeId, setPlaceId] = useState<string | null>(params.gruppe ?? params.begivenhed ?? sideId ?? null);
+  // Som side: siden er afsender (page_id), og man vælger stadig mellem opslag og Offentlig debat
+  const asPageId = !params.gruppe && !params.begivenhed ? sideId : undefined;
+  const [asPageName, setAsPageName] = useState(acting.kind === 'side' && acting.id === asPageId ? acting.name : '');
   useEffect(() => {
-    if (placeKind === 'side' && sideId && placeId !== sideId) setPlaceId(sideId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sideId]);
+    if (!asPageId || asPageName) return;
+    supabase.from('pages').select('name').eq('id', asPageId).maybeSingle().then(({ data }) => data && setAsPageName(data.name));
+  }, [asPageId, asPageName]);
+  const placeKind: PlaceKind | null = params.gruppe ? 'gruppe' : params.begivenhed ? 'begivenhed' : null;
+  const [placeId, setPlaceId] = useState<string | null>(params.gruppe ?? params.begivenhed ?? null);
   const [places, setPlaces] = useState<Place[]>([]);
   const [text, setText] = useState('');
   const [audience, setAudience] = useState<Audience>(params.sted === 'debat' ? 'debat' : 'offentlig');
@@ -139,15 +142,16 @@ function CreatePost() {
         tags: debat ? tags : [],
         allow_share: true,
         ...(placeKind && placeId ? { [colOf[placeKind]]: placeId } : {}),
+        ...(asPageId ? { page_id: asPageId } : {}),
         ...(sharing ? { shared_post_id: sharing } : {}),
       });
       if (error) throw error;
       if (placeKind && placeId) {
-        if (placeKind === 'side') close();
-        else router.replace(placeKind === 'gruppe' ? `/grupper/${placeId}` : `/begivenheder/${placeId}`);
-      } else router.replace(debat ? '/debat' : '/');
-    } catch {
-      setError('Opslaget kunne ikke deles. Prøv igen.');
+        router.replace(placeKind === 'gruppe' ? `/grupper/${placeId}` : `/begivenheder/${placeId}`);
+      } else if (asPageId && !debat) close();
+      else router.replace(debat ? '/debat' : '/');
+    } catch (e) {
+      setError(/bekræftelse/.test(String((e as { message?: string })?.message)) ? 'Siden afventer bekræftelse af CVR-nummeret. Du kan dele som siden, når den er bekræftet.' : 'Opslaget kunne ikke deles. Prøv igen.');
       setBusy(false);
     }
   };
@@ -223,6 +227,15 @@ function CreatePost() {
         <PlacePicker kind={placeKind} places={places} place={place} onPlace={setPlaceId} />
       ) : (
         <>
+          {/* Som side: siden står som afsender */}
+          {!!asPageId && (
+            <View style={s.asPage}>
+              <MintTile icon="building" />
+              <T v="label" style={{ flex: 1 }} numberOfLines={1}>
+                Deles som {asPageName || 'siden'}
+              </T>
+            </View>
+          )}
           <CreateLabel>Hvor skal det deles?</CreateLabel>
           <View style={s.list} accessibilityRole="radiogroup">
             {audiences.map((a) => (
@@ -360,6 +373,7 @@ function LocalVideo({ uri }: { uri: string }) {
 }
 
 const s = StyleSheet.create({
+  asPage: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, borderWidth: 1, borderColor: color.accentBg, backgroundColor: color.bgSurface },
   add: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   list: { gap: 10, alignSelf: 'stretch' },
   audience: { gap: 10, alignSelf: 'stretch' },

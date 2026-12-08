@@ -139,7 +139,7 @@ export function ProfileCard({ name, username, avatarPath, ring, onRing, ringLabe
 }
 
 /** Lille mærke under navnet, fx "Privat" eller "Følger dig" */
-export function ProfileBadge({ icon, children, tone = 'plain', onPress }: { icon?: 'lock' | 'globe' | 'building'; children: string; tone?: 'plain' | 'note'; onPress?: () => void }) {
+export function ProfileBadge({ icon, children, tone = 'plain', onPress }: { icon?: 'lock' | 'globe' | 'building' | 'check'; children: string; tone?: 'plain' | 'note'; onPress?: () => void }) {
   const fg = tone === 'note' ? color.accentNoteText : color.textSecondary;
   return (
     <Pressable accessibilityRole={onPress ? 'link' : undefined} disabled={!onPress} onPress={onPress} style={[s.badge, tone === 'note' && s.badgeNote]}>

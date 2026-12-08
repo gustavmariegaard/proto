@@ -10,13 +10,14 @@ import { Icon, type IconName } from './Icon';
 import { T } from './T';
 
 /** Genveje i Mere-arket, to pr. række, i samme rækkefølge som i prototypen */
-const tiles: { label: string; icon: IconName; to: string }[] = [
+/** persons: kun for personer (skjules, når man bruger appen som side) */
+const tiles: { label: string; icon: IconName; to: string; persons?: boolean }[] = [
   { label: 'Begivenheder', icon: 'calendar', to: '/begivenheder' },
-  { label: 'Torvet', icon: 'shop', to: '/torvet' },
-  { label: 'Grupper', icon: 'circles', to: '/grupper' },
+  { label: 'Torvet', icon: 'shop', to: '/torvet', persons: true },
+  { label: 'Grupper', icon: 'circles', to: '/grupper', persons: true },
   { label: 'Sider', icon: 'flag', to: '/sider' },
   { label: 'Gemt', icon: 'bookmark', to: '/gemt' },
-  { label: 'Udvid cirkel', icon: 'user-plus', to: '/find-folk' },
+  { label: 'Udvid cirkel', icon: 'user-plus', to: '/find-folk', persons: true },
 ];
 
 /**
@@ -167,7 +168,7 @@ export function MoreSheet({ open, onClose }: { open: boolean; onClose: () => voi
           </View>
 
           <View style={s.tiles}>
-            {tiles.map((t) => (
+            {tiles.filter((t) => !asPage || !t.persons).map((t) => (
               <Pressable key={t.to} accessibilityRole="link" onPress={() => go(t.to)} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
                 <View style={s.tileIcon}>
                   <Icon name={t.icon} size={20} />

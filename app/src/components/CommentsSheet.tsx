@@ -1,12 +1,16 @@
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, type TextInput, View } from 'react-native';
 import { useMe } from '@/lib/session';
 import { useActingAs } from '@/lib/actingAs';
 import { supabase } from '@/lib/supabase';
 import { ago } from '@/lib/time';
-import { color, font, TAP } from '@/theme/tokens';
+import { color, TAP } from '@/theme/tokens';
 import { Avatar } from './Avatar';
+import { CommentComposer, CommentImage, type PickedImage } from './CommentComposer';
+import { MentionText } from './MentionText';
+import { hasLink, LINK_MESSAGE } from '@/lib/links';
+import { uploadImage } from '@/lib/media';
 import { CommentSort, sortThreads, type CommentOrder } from './CommentSort';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
@@ -30,6 +34,8 @@ export type CommentRow = {
   page_name?: string | null;
   page_handle?: string | null;
   page_avatar_path?: string | null;
+  /** Billede i kommentaren */
+  image_path?: string | null;
 };
 
 type Props = {
@@ -55,7 +61,11 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<CommentRow | null>(null);
   const [sending, setSending] = useState(false);
+  const [image, setImage] = useState<PickedImage | null>(null);
+  const [error, setError] = useState('');
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  // Arket skjules, mens en anden skærm (fx en profil) ligger ovenpå, og kommer igen med samme tråd ved "tilbage"
+  const focused = useIsFocused();
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('comment_cards').select('*').eq('post_id', postId);
@@ -70,14 +80,25 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
 
   const send = async () => {
     const t = text.trim();
-    if (!t || sending) return;
+    if ((!t && !image) || sending || hasLink(t)) return;
     setSending(true);
+    setError('');
     // Kun én tråd-dybde: svar på et svar hænger under den øverste kommentar
     const parent = replyTo ? (replyTo.parent_id ?? replyTo.id) : null;
-    const { error } = await supabase.from('comments').insert({ post_id: postId, author_id: me.id, parent_id: parent, text: t, ...(asPage ? { page_id: asPage.id } : {}) });
+    try {
+      const image_path = image ? await uploadImage(me.id, image.uri, image.mime) : null;
+      const { error: e } = await supabase
+        .from('comments')
+        .insert({ post_id: postId, author_id: me.id, parent_id: parent, text: t, ...(image_path ? { image_path } : {}), ...(asPage ? { page_id: asPage.id } : {}) });
+      if (e) throw e;
+    } catch (e) {
+      setSending(false);
+      setError(/link/i.test(String((e as { message?: string })?.message)) ? LINK_MESSAGE : 'Kommentaren kunne ikke sendes. Prøv igen.');
+      return;
+    }
     setSending(false);
-    if (error) return;
     setText('');
+    setImage(null);
     setReplyTo(null);
     const rows = await load();
     onCount?.(rows.length);
@@ -109,42 +130,29 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
 
   return (
     <Sheet
-      open={open}
+      open={open && focused}
       onClose={onClose}
       title="Kommentarer"
       initialSize="half"
       dim={false}
       footer={
-        <View style={s.composer}>
-          <Avatar name={asPage ? asPage.name : me.name} path={asPage ? asPage.avatar_path : me.avatar_path} />
-          <TextInput
-            ref={input}
-            style={[s.field, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
-            placeholder={asPage ? `Kommentér som ${asPage.name}` : 'Tilføj en kommentar'}
-            placeholderTextColor={color.textSecondary}
-            accessibilityLabel={asPage ? `Kommentér som ${asPage.name}` : 'Tilføj en kommentar'}
-            value={text}
-            onChangeText={(t) => {
-              setText(t);
-              if (!t) setReplyTo(null);
-            }}
-            onSubmitEditing={send}
-            returnKeyType="send"
-            enterKeyHint="send"
-            maxLength={1000}
-          />
-          {/* Send-knap (samme som i beskeder): aktiv, når der er skrevet noget */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Send kommentar"
-            accessibilityState={{ disabled: !text.trim() }}
-            disabled={!text.trim()}
-            onPress={send}
-            style={({ pressed }) => [s.send, !text.trim() && s.sendOff, pressed && { transform: [{ scale: 0.94 }] }]}
-          >
-            <Icon name="arrow-up" size={20} stroke={2.5} color={text.trim() ? color.ink900 : color.textSecondary} />
-          </Pressable>
-        </View>
+        <CommentComposer
+          inputRef={input}
+          value={text}
+          onChange={(t) => {
+            setText(t);
+            setError('');
+            if (!t) setReplyTo(null);
+          }}
+          image={image}
+          onImage={setImage}
+          onSend={send}
+          sending={sending}
+          error={error}
+          placeholder={asPage ? `Kommentér som ${asPage.name}` : 'Tilføj en kommentar'}
+          avatarName={asPage ? asPage.name : me.name}
+          avatarPath={asPage ? asPage.avatar_path : me.avatar_path}
+        />
       }
     >
       <View style={s.sort}>
@@ -182,7 +190,8 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
                 <T v="caption" c={color.textSecondary}>
                   @{handle} · {ago(c.created_at)}
                 </T>
-                <T v="bodyS">{c.text}</T>
+                {!!c.text && <MentionText v="bodyS">{c.text}</MentionText>}
+                {!!c.image_path && <CommentImage path={c.image_path} label={who} />}
                 <View style={s.actions}>
                   <Pressable accessibilityRole="button" onPress={() => reply(c)} hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}>
                     <T v="captionStrong" c={color.textSecondary}>
@@ -229,20 +238,4 @@ const s = StyleSheet.create({
   name: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   actions: { flexDirection: 'row', gap: 16 },
   like: { alignItems: 'center', gap: 2, minWidth: TAP, minHeight: TAP, marginTop: -2, marginRight: -12 },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accent },
-  sendOff: { backgroundColor: color.bgSubtle },
-  field: {
-    flex: 1,
-    minWidth: 0,
-    height: 44,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: color.borderStrong,
-    borderRadius: 22,
-    backgroundColor: color.bgSurface,
-    color: color.textPrimary,
-    fontFamily: font.body,
-    fontSize: 16,
-  },
 });

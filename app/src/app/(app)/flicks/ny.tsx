@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView as ExpoVideoView } from 'expo-video';
 import { useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
@@ -10,6 +10,7 @@ import { T } from '@/components/T';
 import { noOutline } from '@/components/TextField';
 import { uploadVideo } from '@/lib/media';
 import { useMe } from '@/lib/session';
+import { canPost, useActingAs } from '@/lib/actingAs';
 import { supabase } from '@/lib/supabase';
 import { color } from '@/theme/tokens';
 
@@ -22,6 +23,10 @@ type Captured = { uri: string; mime: string };
  */
 export default function NewFlick() {
   const me = useMe();
+  // Som side (eller ?side=<id>) deles flicken som siden (ikke for moderatorer)
+  const { side: sideParam } = useLocalSearchParams<{ side?: string }>();
+  const { acting } = useActingAs(me.id);
+  const pageId = sideParam ?? (acting.kind === 'side' && canPost(acting.role) ? acting.id : undefined);
   const [captured, setCaptured] = useState<Captured | null>(null);
   const [videoOnly, setVideoOnly] = useState(false);
   const [text, setText] = useState('');
@@ -72,7 +77,7 @@ export default function NewFlick() {
     try {
       const path = await uploadVideo(me.id, captured.uri, captured.mime, (p) => setPacking(p));
       setPacking(null);
-      const { error } = await supabase.from('posts').insert({ author_id: me.id, kind: 'flick', media_type: 'video', image_paths: [path], text: text.trim(), tags });
+      const { error } = await supabase.from('posts').insert({ author_id: me.id, kind: 'flick', media_type: 'video', image_paths: [path], text: text.trim(), tags, ...(pageId ? { page_id: pageId } : {}) });
       if (error) throw error;
       router.replace('/flicks');
     } catch {

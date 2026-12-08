@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { NotForPages } from '@/components/NotForPages';
 import { useCallback, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
@@ -13,7 +14,7 @@ import { color, radius } from '@/theme/tokens';
 type Person = { id: string; username: string; name: string; avatar_path: string | null; reason?: string };
 
 /** Udvid cirkel: anmodninger om at følge dig og forslag (prototypens FindFolk) */
-export default function FindFolk() {
+function FindFolk() {
   const me = useMe();
   const [requests, setRequests] = useState<Person[]>([]);
   const [accepted, setAccepted] = useState<string[]>([]);
@@ -156,3 +157,12 @@ const s = StyleSheet.create({
   },
   note: { alignItems: 'flex-start', gap: 10, padding: 16, borderRadius: radius.lg, backgroundColor: color.accentNoteBg },
 });
+
+/** Kun for personer: som side vises en forklaring */
+export default function FindFolkRoute() {
+  return (
+    <NotForPages what="cirkel" title="Udvid cirkel">
+      <FindFolk />
+    </NotForPages>
+  );
+}

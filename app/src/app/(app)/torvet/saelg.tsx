@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { NotForPages } from '@/components/NotForPages';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -38,7 +39,7 @@ function ErrorText({ children }: { children: string }) {
 }
 
 /** Sælg noget på Torvet (prototypens SellListing). Kategorien gættes ud fra titel og beskrivelse. */
-export default function SellListing() {
+function SellListing() {
   const me = useMe();
   const insets = useSafeAreaInsets();
   const [photos, setPhotos] = useState<string[]>([]);
@@ -298,3 +299,12 @@ const s = StyleSheet.create({
     backgroundColor: color.bgSurface,
   },
 });
+
+/** Kun for personer: som side vises en forklaring */
+export default function SellListingRoute() {
+  return (
+    <NotForPages what="torvet" title="Torvet">
+      <SellListing />
+    </NotForPages>
+  );
+}

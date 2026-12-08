@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { NotForPages } from '@/components/NotForPages';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GroupRow } from '@/components/GroupRow';
@@ -15,7 +16,7 @@ type Tab = 'grupper' | 'aktivitet';
 type Activity = { id: string; text: string; created_at: string; group_id: string; group_name: string | null; group_avatar_path: string | null };
 
 /** Grupper: Dine grupper og Din aktivitet (prototypens Groups / GroupActivity) */
-export default function Groups() {
+function Groups() {
   const me = useMe();
   const [tab, setTab] = useState<Tab>('grupper');
   const [groups, setGroups] = useState<GroupCard[] | null>(null);
@@ -146,3 +147,12 @@ const s = StyleSheet.create({
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   cardText: { flex: 1, minWidth: 0, gap: 1 },
 });
+
+/** Kun for personer: som side vises en forklaring */
+export default function GroupsRoute() {
+  return (
+    <NotForPages what="grupper" title="Grupper">
+      <Groups />
+    </NotForPages>
+  );
+}

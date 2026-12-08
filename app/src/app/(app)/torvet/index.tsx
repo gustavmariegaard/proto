@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NotForPages } from '@/components/NotForPages';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -40,7 +41,7 @@ const views: { value: View_; label: string }[] = [
 const RADIUS_KEY = 'ciircle.torvet.radius';
 
 /** Torvet: køb og sælg i nærheden (prototypens Market) */
-export default function Market() {
+function Market() {
   const me = useMe();
   const params = useLocalSearchParams<{ vis?: string }>();
   const [view, setView] = useState<View_>(views.find((v) => v.value === params.vis)?.value ?? 'salg');
@@ -298,3 +299,12 @@ const s = StyleSheet.create({
   locBtn: { minHeight: 40, paddingHorizontal: 14 },
   empty: { alignItems: 'flex-start', gap: 12, paddingTop: 8, paddingBottom: 24 },
 });
+
+/** Kun for personer: som side vises en forklaring */
+export default function MarketRoute() {
+  return (
+    <NotForPages what="torvet" title="Torvet">
+      <Market />
+    </NotForPages>
+  );
+}

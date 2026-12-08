@@ -142,6 +142,13 @@ export type PageCard = {
   i_admin: boolean;
   /** Din rolle på siden (admin, redaktoer, moderator) eller null */
   my_role?: 'admin' | 'redaktoer' | 'moderator' | null;
+  /** Bekræftelse af CVR-/organisationsnummer: register (bekræftet), manuel (afventer manuel godkendelse), afventer, tidligere (oprettet før kravet) */
+  verification?: 'register' | 'manuel' | 'afventer' | 'tidligere';
+  verified_at?: string | null;
+  org_type?: 'virksomhed' | 'forening' | null;
+  org_country?: 'dk' | 'no' | 'se' | null;
+  org_number?: string | null;
+  org_name?: string | null;
 };
 
 const pg = (p: PageCard): PageCard => ({ ...p, followers: Number(p.followers) });

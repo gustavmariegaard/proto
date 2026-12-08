@@ -1,4 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { NotForPages } from '@/components/NotForPages';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
@@ -15,7 +16,7 @@ import type { PostCard as Post } from '@/lib/types';
 import { color, radius, TAP } from '@/theme/tokens';
 
 /** En gruppe: medlemmer, skriv i gruppen og gruppens opslag (prototypens GroupView) */
-export default function GroupView() {
+function GroupView() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
   const [group, setGroup] = useState<GroupCard | null | undefined>(undefined);
@@ -184,3 +185,12 @@ const s = StyleSheet.create({
   member: { width: 64, alignItems: 'center', gap: 4 },
   posts: { gap: 14 },
 });
+
+/** Kun for personer: som side vises en forklaring */
+export default function GroupViewRoute() {
+  return (
+    <NotForPages what="grupper" title="Grupper">
+      <GroupView />
+    </NotForPages>
+  );
+}

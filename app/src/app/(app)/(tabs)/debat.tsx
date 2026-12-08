@@ -3,8 +3,6 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { IconButton } from '@/components/IconButton';
 import { SegmentedControl } from '@/components/SegmentedControl';
-import { PageOnlyNotice } from '@/components/PageOnlyNotice';
-import { useActingAs } from '@/lib/actingAs';
 import { PostCard } from '@/components/PostCard';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
@@ -23,26 +21,8 @@ type Interest = { topic: string; active: boolean };
  * Øverst søgefelt og filter-ikon (som Søg og Beskeder). Filteret vælger, hvilke interesser der vises,
  * og "Rediger interesser" tilføjer og fjerner emner. Sider deltager ikke i debatten.
  */
+/** Offentlig debat: personer og sider (som siden skrives og stemmes der som siden) */
 export default function Debate() {
-  const me = useMe();
-  const { acting } = useActingAs(me.id);
-  if (acting.kind === 'side') {
-    return (
-      <Screen edges={[]} scroll={false}>
-        <TopBar />
-        <View style={s.pageOnly}>
-          <T v="titleXl" accessibilityRole="header">
-            Offentlig debat
-          </T>
-          <PageOnlyNotice
-            icon="compass"
-            title="Debatten er for personer"
-            text="Sider deltager ikke i Offentlig debat. Som side deler du opslag, der vises under Interesser hos dem, der følger siden."
-          />
-        </View>
-      </Screen>
-    );
-  }
   return <PersonDebate />;
 }
 
@@ -199,7 +179,6 @@ function PersonDebate() {
 const s = StyleSheet.create({
   list: { paddingHorizontal: 20, paddingBottom: TAB_SPACE },
   head: { gap: 14 },
-  pageOnly: { gap: 14, paddingHorizontal: 20 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginRight: -10 },
   filtered: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -6, paddingHorizontal: 4 },
   notice: {

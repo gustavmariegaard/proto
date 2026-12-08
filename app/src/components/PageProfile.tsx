@@ -1,6 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { activeMoments } from '@/lib/moments';
+import { orgLine } from '@/lib/orgNumber';
+import { color, radius } from '@/theme/tokens';
+import { MintTile } from './CreateFlow';
+import { Icon } from './Icon';
+import { T } from './T';
 import { postsWhere, setFollowPage, type PageCard } from '@/lib/community';
 import { markSeen } from '@/lib/moreActivity';
 import { canPost, roleLabel, useActingAs } from '@/lib/actingAs';
@@ -23,7 +29,8 @@ type Props = {
 
 /**
  * En side vist med samme profilkort som personer, men tilpasset:
- * "Side"-mærke og kategori, tallene Opslag og Følgere, og sidens opslag (sider deler kun opslag, ingen moments, flicks eller debat).
+ * "Side"-mærke, "Bekræftet" med CVR-/organisationsnummer, kategori, tallene Opslag og Følgere,
+ * moment-ring og fanerne Opslag · Debat · Flicks (sider har adgang til alt undtagen Torvet, Grupper og Udvid cirkel).
  * - Besøgende: Følg og Besked.
  * - Admin, der bruger appen som sig selv: "Skift til siden" og "Rediger side".
  * - Som siden: navnet skifter profil, og knapperne laver nyt opslag og moment som siden.
@@ -35,11 +42,13 @@ export function PageProfile({ page, acting = false, onChanged }: Props) {
   const [followers, setFollowers] = useState(page.followers);
   const [following, setFollowing] = useState(page.i_follow);
   const [switching, setSwitching] = useState(false);
+  const [moments, setMoments] = useState({ any: false, seen: true });
 
   const load = useCallback(async () => {
     markSeen(page.id);
-    // Sider deler kun opslag (ingen moments eller flicks)
-    setPosts((await postsWhere('page_id', page.id)).filter((p) => p.kind === 'feed'));
+    const [list, ms] = await Promise.all([postsWhere('page_id', page.id), activeMoments(page.id, 'side')]);
+    setPosts(list);
+    setMoments({ any: ms.length > 0, seen: ms.every((m) => m.seen) });
   }, [page.id]);
   useFocusEffect(
     useCallback(() => {
@@ -73,6 +82,10 @@ export function PageProfile({ page, acting = false, onChanged }: Props) {
   // Din rolle: Admin og Redaktør skriver og retter, Moderator kan kun se
   const role = page.my_role ?? (page.i_admin ? 'admin' : null);
   const writer = canPost(role);
+  // Bekræftet i registret (eller manuelt). "tidligere" = oprettet før kravet om CVR-nummer.
+  const verified = !!page.verified_at;
+  const live = verified || page.verification === 'tidligere';
+  const line = orgLine(page);
 
   return (
     <>
@@ -80,11 +93,21 @@ export function PageProfile({ page, acting = false, onChanged }: Props) {
         name={page.name}
         username={page.handle}
         avatarPath={page.avatar_path}
-        ring="none"
+        ring={moments.any ? (acting || !moments.seen ? 'new' : 'seen') : 'none'}
+        onRing={
+          moments.any
+            ? () => router.push({ pathname: '/moment/[id]', params: { id: page.id, type: 'side' } })
+            : acting && writer && live
+              ? () => router.push({ pathname: '/ny-moment', params: { side: page.id } })
+              : undefined
+        }
+        plus={acting && writer && live && !moments.any}
+        ringLabel={moments.any ? `Se moments fra ${page.name}` : 'Del et moment som siden'}
         onSwitch={acting ? () => setSwitching(true) : undefined}
         badges={
           <>
             <ProfileBadge icon="building">Side</ProfileBadge>
+            {verified && <ProfileBadge icon="check" tone="note">Bekræftet</ProfileBadge>}
             {!!page.category.trim() && <ProfileBadge>{page.category.trim()}</ProfileBadge>}
           </>
         }
@@ -151,6 +174,33 @@ export function PageProfile({ page, acting = false, onChanged }: Props) {
         </View>
       </ProfileCard>
 
+      {/* Til dem, der står bag: status på bekræftelsen */}
+      {page.i_admin && !verified && (
+        <Pressable accessibilityRole="link" onPress={edit} style={({ pressed }) => [s.banner, pressed && { opacity: 0.85 }]}>
+          <MintTile icon={page.verification === 'tidligere' ? 'building' : 'info'} />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <T v="headingS">
+              {page.verification === 'tidligere' ? 'Bekræft siden med CVR-nummer' : page.verification === 'manuel' ? 'Afventer manuel godkendelse' : 'Siden er ikke bekræftet endnu'}
+            </T>
+            <T v="caption" c={color.textSecondary}>
+              {page.verification === 'tidligere'
+                ? 'Sider skal nu have et CVR- eller organisationsnummer. Tilføj det under Rediger side.'
+                : page.verification === 'manuel'
+                  ? 'Vi godkender nummeret manuelt. Indtil da kan andre ikke se siden, og der kan ikke deles som siden.'
+                  : 'Andre kan ikke se siden, før nummeret er bekræftet. Tryk for at bekræfte.'}
+            </T>
+          </View>
+        </Pressable>
+      )}
+      {!!line && verified && (
+        <View style={s.org} accessible accessibilityLabel={`Bekræftet: ${line}`}>
+          <Icon name="check" size={14} color={color.green700} stroke={2.5} />
+          <T v="caption" c={color.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>
+            {line}
+          </T>
+        </View>
+      )}
+
       <ProfilePosts page userId={page.id} posts={posts} own={writer} name={page.name} onChanged={load} />
       {acting && <AccountSwitcher open={switching} onClose={() => setSwitching(false)} />}
     </>
@@ -159,4 +209,6 @@ export function PageProfile({ page, acting = false, onChanged }: Props) {
 
 const s = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.xl, borderWidth: 1, borderColor: color.accentBg, backgroundColor: color.bgSurface },
+  org: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -6, paddingHorizontal: 4 },
 });

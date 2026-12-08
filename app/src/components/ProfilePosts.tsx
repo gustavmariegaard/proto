@@ -27,7 +27,7 @@ type Props = {
   /** Privat profil, du ikke følger: kun Debat er åben */
   locked?: boolean;
   onChanged?: () => void;
-  /** En side: kun Opslag og Flicks (sider deltager ikke i debatten), ingen highlights. `userId` er sidens id. */
+  /** En side: Opslag · Debat · Flicks med sidens indhold, ingen highlights. `userId` er sidens id. */
   page?: boolean;
 };
 
@@ -50,8 +50,8 @@ export function ProfilePosts({ userId, posts, own = false, name, locked = false,
   const flicks = personal.filter((p) => p.kind === 'flick');
   const tabs: { value: Tab; label: string; icon: IconName }[] = [
     { value: 'opslag', label: 'Opslag', icon: 'layout-grid' },
-    ...(page ? [] : [{ value: 'debat' as Tab, label: 'Debat', icon: 'compass' as IconName }]),
-    ...(page ? [] : [{ value: 'flicks' as Tab, label: 'Flicks', icon: 'clip' as IconName }]),
+    { value: 'debat', label: 'Debat', icon: 'compass' },
+    { value: 'flicks', label: 'Flicks', icon: 'clip' },
   ];
   const card = (p: Post) => <PostCard key={p.id} post={p} onRemoved={onChanged} />;
 
@@ -98,31 +98,33 @@ export function ProfilePosts({ userId, posts, own = false, name, locked = false,
         )}
 
         {!locked &&
-          (tab === 'opslag' || page) &&
+          tab === 'opslag' &&
           (feed.length === 0 ? (
             <Empty
-              text={page ? (own ? 'Siden har ikke delt noget endnu. Opslag fra siden vises under Interesser hos dem, der følger den.' : `${name} har ikke delt noget endnu.`) : own ? 'Du har ikke delt noget endnu.' : `${name} har ikke delt noget endnu.`}
+              text={page ? (own ? 'Siden har ikke delt noget endnu. Opslag fra siden vises under Sider hos dem, der følger den.' : `${name} har ikke delt noget endnu.`) : own ? 'Du har ikke delt noget endnu.' : `${name} har ikke delt noget endnu.`}
               action={own ? { label: 'Skriv et opslag', to: page ? `/opret?side=${userId}` : '/opret' } : undefined}
             />
           ) : (
             <PostGrid posts={feed} />
           ))}
 
-        {tab === 'debat' && !page &&
+        {tab === 'debat' &&
           (debate.length === 0 ? (
             <Empty
-              text={own ? 'Du har ikke deltaget i debatten endnu.' : `${name} har ikke deltaget i debatten endnu.`}
-              action={own ? { label: 'Skriv i Offentlig debat', to: '/opret?sted=debat' } : undefined}
+              text={own ? (page ? 'Siden har ikke deltaget i debatten endnu.' : 'Du har ikke deltaget i debatten endnu.') : `${name} har ikke deltaget i debatten endnu.`}
+              action={own ? { label: 'Skriv i Offentlig debat', to: page ? `/opret?sted=debat&side=${userId}` : '/opret?sted=debat' } : undefined}
             />
           ) : (
             debate.map(card)
           ))}
 
         {!locked &&
-          !page &&
           tab === 'flicks' &&
           (flicks.length === 0 ? (
-            <Empty text={own ? 'Du har ikke lavet nogen flicks endnu.' : `${name} har ingen flicks endnu.`} action={own && !page ? { label: 'Lav en flick', to: '/flicks/ny' } : undefined} />
+            <Empty
+              text={own ? (page ? 'Siden har ikke lavet nogen flicks endnu.' : 'Du har ikke lavet nogen flicks endnu.') : `${name} har ingen flicks endnu.`}
+              action={own ? { label: 'Lav en flick', to: page ? `/flicks/ny?side=${userId}` : '/flicks/ny' } : undefined}
+            />
           ) : (
             <FlickGrid flicks={flicks} />
           ))}

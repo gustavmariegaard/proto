@@ -6,15 +6,14 @@ import { PostCard } from '@/components/PostCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { T } from '@/components/T';
 import { TopBar } from '@/components/TopBar';
-import { Glass } from '@/components/Glass';
 import { useActingAs } from '@/lib/actingAs';
-import { personRings, type Ring } from '@/lib/moments';
+import { activeMoments, pageRings, personRings, type Ring } from '@/lib/moments';
 import { normalize } from '@/lib/posts';
 import { readCache, readCacheSync, writeCache } from '@/lib/cache';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import type { PostCard as Post } from '@/lib/types';
-import { color, shadow, TAB_SPACE } from '@/theme/tokens';
+import { color, TAB_SPACE } from '@/theme/tokens';
 
 const PAGE = 20;
 type Feed = 'venner' | 'interesser';
@@ -59,7 +58,7 @@ export default function Home() {
     const [{ data }, r] = await Promise.all([
       supabase.rpc(rpc, { before: new Date().toISOString(), max_rows: PAGE }),
       // Interesser er kun opslag fra sider (sider deler ikke moments)
-      feed === 'interesser' ? Promise.resolve([] as Ring[]) : personRings(),
+      feed === 'interesser' ? pageRings() : personRings(),
     ]);
     const list = ((data ?? []) as Post[]).map(normalize);
     setPosts(list);
@@ -93,13 +92,15 @@ export default function Home() {
     router.setParams({ feed: f === 'interesser' ? 'interesser' : undefined });
   };
 
-  // Som side: Hjem viser Interesser (sidens verden), og sidens eget moment står først
+  // Som side: sidens eget moment står først i rækken ("Siden" i stedet for "Dig")
   const { acting } = useActingAs(me.id);
   const asPage = acting.kind === 'side' ? acting : null;
-  useEffect(() => {
-    if (asPage && feed !== 'interesser') switchFeed('interesser');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asPage?.id]);
+  const [pageMoment, setPageMoment] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (asPage) activeMoments(asPage.id, 'side').then((m) => setPageMoment(m.length > 0));
+    }, [asPage?.id]),
+  );
 
   const loadMore = async () => {
     if (!posts?.length || !more || loadingMore.current) return;
@@ -118,7 +119,7 @@ export default function Home() {
   };
 
   // Nye moments først, sete bagefter
-  const isMine = (r: Ring) => !!r.mine;
+  const isMine = (r: Ring) => (asPage ? r.kind === 'side' && r.id === asPage.id : !!r.mine);
   const myRing = rings.find(isMine);
   const others = rings.filter((r) => !isMine(r)).sort((a, b) => Number(!a.unseen) - Number(!b.unseen));
   const queue = (myRing ? [myRing, ...others] : others).map((r) => `${r.kind}:${r.id}`).join(',');
@@ -133,8 +134,7 @@ export default function Home() {
           </T>
         </View>
       )}
-      {/* Brugere: personers moments med "Dig" først. Interesser har ingen moments (sider deler kun opslag). */}
-      {feed === 'venner' && (
+      {/* Profiler: personers moments med "Dig" først. Sider: moments fra sider, du følger. Som side står siden først. */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -142,7 +142,21 @@ export default function Home() {
         contentContainerStyle={s.momentsContent}
         accessibilityLabel="Moments"
       >
-        {feed === 'venner' && (
+        {asPage ? (
+          <MomentBubble
+            name="Siden"
+            fullName={asPage.name}
+            state={pageMoment ? 'new' : 'add'}
+            plus
+            path={asPage.avatar_path}
+            onPress={() =>
+              pageMoment
+                ? router.push({ pathname: '/moment/[id]', params: { id: asPage.id, type: 'side' } })
+                : router.push({ pathname: '/ny-moment', params: { side: asPage.id } })
+            }
+            onPlus={() => router.push({ pathname: '/ny-moment', params: { side: asPage.id } })}
+          />
+        ) : feed === 'venner' && (
           <MomentBubble
             name="Dig"
             fullName={me.name || 'Dig'}
@@ -165,7 +179,6 @@ export default function Home() {
           />
         ))}
       </ScrollView>
-      )}
     </View>
   );
 
@@ -207,15 +220,7 @@ export default function Home() {
             },
           ]}
         >
-          {asPage ? (
-            // Som side er der kun Sider
-            <Glass style={s.asPage}>
-              <View style={s.asPageIn} accessibilityRole="header">
-                <T v="label">Sider</T>
-              </View>
-            </Glass>
-          ) : (
-            <SegmentedControl
+          <SegmentedControl
               glass
               label="Vis opslag fra"
               value={feed}
@@ -225,7 +230,6 @@ export default function Home() {
                 { value: 'interesser', label: 'Sider' },
               ]}
             />
-          )}
         </Animated.View>
       </View>
     </View>
@@ -233,9 +237,6 @@ export default function Home() {
 }
 
 const s = StyleSheet.create({
-  // Samme skygge som Profiler/Sider, så den skiller sig fra baggrunden
-  asPage: { height: 40, borderRadius: 999, ...shadow.tabbar, shadowOffset: { width: 0, height: 0 }, shadowRadius: 12 },
-  asPageIn: { height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14 },
   root: { flex: 1, backgroundColor: color.bgApp },
   list: { paddingHorizontal: 20, paddingTop: SWITCH_H + 8, paddingBottom: TAB_SPACE },
   header: { gap: 12 },
