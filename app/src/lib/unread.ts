@@ -25,7 +25,7 @@ export function useUnread(): Unread {
         myConversations().catch(() => []),
       ]);
       const m = convs.filter((c) => isUnread(c, uid)).length;
-      if (alive) setU({ messages: m, notifications: n ?? 0 });
+      if (alive) setU((o) => (o.messages === m && o.notifications === (n ?? 0) ? o : { messages: m, notifications: n ?? 0 }));
     };
     load();
     listeners.add(load);

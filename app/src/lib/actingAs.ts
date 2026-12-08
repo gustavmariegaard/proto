@@ -26,8 +26,12 @@ const PERSON: Acting = { kind: 'person' };
 let state: { acting: Acting; pages: MyPage[] | null; userId: string | null } = { acting: PERSON, pages: null, userId: null };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
+// Kun når noget faktisk ændrer sig: ellers tegnes alle opslag (der læser hvem man er) igen for ingenting
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const set = (patch: Partial<typeof state>) => {
-  state = { ...state, ...patch };
+  const next = { ...state, ...patch };
+  if (same(next.acting, state.acting) && same(next.pages, state.pages) && next.userId === state.userId) return;
+  state = next;
   emit();
 };
 const key = (userId: string) => `ciircle.actingAs.${userId}`;
