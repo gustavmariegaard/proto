@@ -190,6 +190,15 @@ await check('Profil som side', async () => {
   await see('Testsiden');
   await see('Rediger side');
 });
+await check('Sidens følgere og følger', async () => {
+  // Tallene på sideprofilen åbner listerne
+  await page.getByRole('link', { name: /Følger$/ }).filter({ visible: true }).first().click();
+  await page.getByRole('tablist', { name: 'Vis' }).waitFor({ timeout: 10000 });
+  await see('Testsiden følger ingen endnu');
+  await page.getByRole('tablist', { name: 'Vis' }).getByRole('tab', { name: 'Følgere' }).click();
+  await page.goBack();
+  await page.waitForTimeout(800);
+});
 await check('Debat som side', async () => {
   // Bekræftede sider deltager i Offentlig debat
   await go('/debat');

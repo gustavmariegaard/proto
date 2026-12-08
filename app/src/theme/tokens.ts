@@ -1,7 +1,42 @@
 /*
  * Designtokens – de samme værdier som prototypen (src/styles/tokens.css).
  * Skift en værdi her, så slår den igennem i hele appen.
+ *
+ * Udseende (Indstillinger → Udseende): lys, mørk eller "følg telefonen".
+ * Valget læses én gang, når appen starter (før alle styles laves), og gemmes på enheden.
+ * Skifter man, genindlæses appen (se src/lib/appearance.ts).
  */
+import { Appearance, Platform } from 'react-native';
+
+export type SchemePref = 'lys' | 'moerk' | 'system';
+export const SCHEME_KEY = 'ciircle.udseende';
+
+function readSchemePref(): SchemePref {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const v = localStorage.getItem(SCHEME_KEY);
+      if (v === 'lys' || v === 'moerk' || v === 'system') return v;
+    }
+  } catch {
+    /* Privat browser uden lager: lys */
+  }
+  return 'lys';
+}
+
+/** Er telefonen/browseren sat til mørk? */
+export function systemIsDark() {
+  try {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia) return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return Appearance.getColorScheme() === 'dark';
+  } catch {
+    return false;
+  }
+}
+
+/** Valget, som det var, da appen startede */
+export const schemePref: SchemePref = readSchemePref();
+/** Kører appen i mørk tilstand lige nu? */
+export const darkMode = schemePref === 'moerk' || (schemePref === 'system' && systemIsDark());
 
 /** Primitiver (--white, --gray-*, --ink-*, --green-*) */
 export const palette = {
@@ -23,7 +58,7 @@ export const palette = {
   green900: '#05392a',
 } as const;
 
-export const color = {
+const light = {
   ...palette,
   // Baggrund
   bgApp: '#fafaf9',
@@ -64,7 +99,48 @@ export const color = {
   /** Rapportér / slet (prototypen: #c62828) */
   danger: '#c62828',
   black: '#000000',
-} as const;
+};
+
+/**
+ * Mørk tilstand: sort baggrund, mørke flader, lys tekst. Det grønne bevares.
+ * Primitiverne (white, ink900 …) er de samme, fordi de bruges på mørke skærme (Flicks, moments, opkald),
+ * undtagen dem, der bruges som accenttekst og spor i den lyse app (green700, gray150, gray200).
+ */
+const dark: Partial<typeof light> = {
+  gray150: '#262626',
+  gray200: '#2a2a2a',
+  green700: '#3ad99b',
+  bgApp: '#000000',
+  bgSurface: '#121212',
+  bgSubtle: '#1f1f1f',
+  bgSunken: '#0a0a0a',
+  borderDefault: '#2a2a2a',
+  borderStrong: '#3d3d3d',
+  textPrimary: '#f2f2f2',
+  textSecondary: '#a3a3a3',
+  textOnAction: '#0a0a0a',
+  textOnHighlight: palette.ink900,
+  actionPrimary: '#f2f2f2',
+  actionOff: '#5c5c5c',
+  accentVerifiedBg: '#1d5a43',
+  accentVerifiedText: '#f2f2f2',
+  accentNoteBg: '#0d2a20',
+  accentNoteText: palette.green300,
+  avatarSandBg: '#0d2a20',
+  avatarSandFg: palette.green300,
+  avatarBlueBg: '#262626',
+  avatarBlueFg: '#f2f2f2',
+  avatarSageBg: '#1f1f1f',
+  avatarSageFg: '#d4d4d4',
+  avatarRoseBg: '#2a2a2a',
+  avatarRoseFg: '#d4d4d4',
+  accentBg: '#1d5a43',
+  noteBg: '#0d2a20',
+  noteText: palette.green300,
+  danger: '#ff6b6b',
+};
+
+export const color: { [K in keyof typeof light]: string } = darkMode ? { ...light, ...dark } : light;
 
 export const space = { 4: 4, 8: 8, 12: 12, 16: 16, 20: 20, 24: 24, 32: 32 } as const;
 
