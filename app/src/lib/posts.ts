@@ -39,6 +39,12 @@ export async function muteInDebate(userId: string, mutedId: string, on = true) {
   else await supabase.from('debate_mutes').delete().eq('user_id', userId).eq('muted_id', mutedId);
 }
 
+/** Bloker en person (fra ⋯ på et opslag): de kan ikke se dig eller skrive til dig, og I følger ikke længere hinanden */
+export async function blockUser(userId: string, blockedId: string) {
+  await supabase.from('blocks').insert({ blocker_id: userId, blocked_id: blockedId });
+  await supabase.from('follows').delete().eq('follower_id', userId).eq('followee_id', blockedId);
+}
+
 export async function getPost(id: string) {
   const { data } = await supabase.from('post_cards').select('*').eq('id', id).maybeSingle();
   return data as PostCard | null;

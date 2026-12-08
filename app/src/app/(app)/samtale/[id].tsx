@@ -1,6 +1,7 @@
+import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { Avatar } from '@/components/Avatar';
@@ -213,8 +214,7 @@ export default function Conversation() {
 
   const copy = async (m: Msg) => {
     try {
-      if (Platform.OS === 'web') await navigator.clipboard.writeText(m.body);
-      else await Share.share({ message: m.body });
+      await Clipboard.setStringAsync(m.body);
     } catch {}
     setMenu(null);
     setCopied(true);

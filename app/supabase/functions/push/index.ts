@@ -84,6 +84,7 @@ const category: Record<string, string> = {
   page_role: 'andet',
   page_invite: 'andet',
   page_invite_accepted: 'andet',
+  report_resolved: 'andet',
   message: 'beskeder',
   call: 'opkald',
   missed_call: 'opkald',
@@ -177,6 +178,14 @@ Deno.serve(async (req) => {
     cat = category[n.type] ?? 'andet';
     const actor = await nameOf(n.actor_id);
     if (n.type === 'note') body = 'Læsere har tilføjet kontekst til dit opslag';
+    // En anmeldelse, du har lavet, er behandlet af en moderator
+    else if (n.type === 'report_resolved')
+      body =
+        n.detail === 'fjernet'
+          ? 'Tak for din anmeldelse. Vi har fjernet opslaget.'
+          : n.detail === 'udelukket'
+            ? 'Tak for din anmeldelse. Vi har udelukket brugeren.'
+            : 'Tak for din anmeldelse. Vi har set på det.';
     else if (pageTypes.includes(n.type)) {
       const { data: pg } = await supabase.from('pages').select('name, handle').eq('id', n.page_id).maybeSingle();
       const r = String(n.detail ?? '').split(':')[0];

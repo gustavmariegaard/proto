@@ -1,4 +1,5 @@
 import { createElement, useEffect, useRef, useState } from 'react';
+import { NativeVideo } from '@/lib/rtc';
 import { LightEdges } from './LightEdges';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -448,7 +449,7 @@ function Backdrop() {
   );
 }
 
-/** <video> i browseren (afspiller også lyden) */
+/** <video> i browseren (afspiller også lyden). Telefonen: RTCView fra react-native-webrtc. */
 function MediaEl({ stream, muted, mirror, remote, style }: { stream: MediaStream | null; muted?: boolean; mirror?: boolean; remote?: boolean; style?: object }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   useEffect(() => {
@@ -464,7 +465,11 @@ function MediaEl({ stream, muted, mirror, remote, style }: { stream: MediaStream
     registerRemoteEl(el, true);
     return () => registerRemoteEl(el, false);
   }, [remote]);
-  if (Platform.OS !== 'web') return null;
+  if (Platform.OS !== 'web') {
+    // Telefonen: lyden afspilles af WebRTC selv; video vises med RTCView
+    if (remote || !NativeVideo) return null;
+    return <NativeVideo stream={stream} mirror={mirror} style={style} />;
+  }
   const flat = StyleSheet.flatten(style) as Record<string, unknown>;
   return createElement('video', {
     ref,

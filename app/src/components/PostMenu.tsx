@@ -26,6 +26,9 @@ type Props = {
   onDelete?: () => void;
   /** Opslag eller flick (bruges i teksterne) */
   noun?: 'opslag' | 'flick';
+  /** Andres opslag fra en person: bloker personen (spørger først) */
+  onBlock?: () => void;
+  blockName?: string;
 };
 
 type Row = { icon: IconName; label: string; hint?: string; onPress: () => void; next?: boolean };
@@ -34,9 +37,9 @@ type Row = { icon: IconName; label: string; hint?: string; onPress: () => void; 
  * Menuen bag ⋯ på opslag og flicks. Samme udtryk som oprettelsen:
  * mint ikonfelter i et afrundet kort, og Anmeld/Slet for sig selv nederst i rødt.
  */
-export function PostMenu({ open, onClose, why, mine = false, onHide, onReport, onNotes, onMute, muteName, onDelete, noun = 'opslag' }: Props) {
+export function PostMenu({ open, onClose, why, mine = false, onHide, onReport, onNotes, onMute, muteName, onDelete, noun = 'opslag', onBlock, blockName }: Props) {
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState<'menu' | 'why' | 'delete'>('menu');
+  const [step, setStep] = useState<'menu' | 'why' | 'delete' | 'block'>('menu');
   const close = () => {
     setStep('menu');
     onClose();
@@ -60,6 +63,7 @@ export function PostMenu({ open, onClose, why, mine = false, onHide, onReport, o
       : mine && onDelete
         ? { icon: 'close', label: `Slet ${noun === 'flick' ? 'flick' : 'opslag'}`, hint: 'Du bliver spurgt først', onPress: () => setStep('delete') }
         : null;
+  const block: Row | null = !mine && onBlock ? { icon: 'ban', label: `Bloker ${blockName ?? 'afsenderen'}`, hint: 'De kan ikke se dig eller skrive til dig', onPress: () => setStep('block') } : null;
 
   return (
     <Sheet open={open} onClose={close} dim initialSize="auto">
@@ -71,9 +75,10 @@ export function PostMenu({ open, onClose, why, mine = false, onHide, onReport, o
                 <MenuRow key={r.label} row={r} first={i === 0} />
               ))}
             </View>
-            {danger && (
+            {(danger || block) && (
               <View style={s.card}>
-                <MenuRow row={danger} first danger />
+                {block && <MenuRow row={block} first danger />}
+                {danger && <MenuRow row={danger} first={!block} danger />}
               </View>
             )}
           </>
@@ -96,6 +101,28 @@ export function PostMenu({ open, onClose, why, mine = false, onHide, onReport, o
               <Button variant="accent" onPress={close} style={{ flex: 1, minHeight: 48 }}>
                 OK
               </Button>
+            </View>
+          </View>
+        )}
+
+        {step === 'block' && onBlock && (
+          <View style={s.panel}>
+            <MintTile icon="ban" size={48} tone="danger" />
+            <T v="headingM" accessibilityRole="header">
+              Bloker {blockName ?? 'afsenderen'}?
+            </T>
+            <T v="bodyS" c={color.textSecondary}>
+              {blockName ?? 'Personen'} kan ikke se din profil eller skrive til dig, og I følger ikke længere hinanden. Du kan fjerne blokeringen under Indstillinger → Privatliv og data.
+            </T>
+            <View style={s.buttons}>
+              <Button variant="secondary" onPress={() => setStep('menu')} style={{ flex: 1 }}>
+                Annullér
+              </Button>
+              <Pressable accessibilityRole="button" onPress={run(onBlock)} style={({ pressed }) => [s.delete, pressed && { opacity: 0.85 }]}>
+                <T style={s.deleteText} c={color.white}>
+                  Bloker
+                </T>
+              </Pressable>
             </View>
           </View>
         )}

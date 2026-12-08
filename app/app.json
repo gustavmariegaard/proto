@@ -15,7 +15,12 @@
         "NSCameraUsageDescription": "ciircle bruger kameraet, når du tager billeder og videoer til opslag og moments, og til videoopkald.",
         "ITSAppUsesNonExemptEncryption": false,
         "NSMicrophoneUsageDescription": "ciircle bruger mikrofonen til opkald og når du optager videoer.",
-        "NSLocationWhenInUseUsageDescription": "ciircle bruger din placering til at vise annoncer i nærheden på Torvet. Den gemmes kun afrundet."
+        "NSLocationWhenInUseUsageDescription": "ciircle bruger din placering til at vise annoncer i nærheden på Torvet. Den gemmes kun afrundet.",
+        "UIBackgroundModes": [
+          "audio",
+          "voip",
+          "remote-notification"
+        ]
       },
       "privacyManifests": {
         "NSPrivacyAccessedAPITypes": [
@@ -62,7 +67,10 @@
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
         "POST_NOTIFICATIONS",
-        "VIBRATE"
+        "VIBRATE",
+        "BLUETOOTH_CONNECT",
+        "WAKE_LOCK",
+        "ACCESS_NETWORK_STATE"
       ]
     },
     "web": {
@@ -109,6 +117,13 @@
             "image": "./assets/splash-icon.png",
             "backgroundColor": "#000000"
           }
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "ciircle bruger kameraet til videoopkald.",
+          "microphonePermission": "ciircle bruger mikrofonen til opkald."
         }
       ]
     ]

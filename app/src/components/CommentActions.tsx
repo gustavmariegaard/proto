@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, font, radius } from '@/theme/tokens';
 import { Button } from './Button';
@@ -37,7 +38,7 @@ export function CommentActions({
 
   const copy = async () => {
     try {
-      if (Platform.OS === 'web') await navigator.clipboard.writeText(text);
+      await Clipboard.setStringAsync(text);
     } catch {
       /* Ingen adgang til udklipsholderen */
     }
@@ -55,7 +56,7 @@ export function CommentActions({
       <View style={[s.wrap, { paddingBottom: 16 + insets.bottom }]}>
         {step === 'menu' && (
           <>
-            {!!text && Platform.OS === 'web' && (
+            {!!text && (
               <View style={s.card}>
                 <Row icon="link" label="Kopiér tekst" onPress={copy} />
               </View>

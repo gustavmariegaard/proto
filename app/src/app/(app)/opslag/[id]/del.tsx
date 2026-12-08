@@ -1,8 +1,9 @@
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Share as NativeShare, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -105,8 +106,7 @@ export default function Share() {
   const copyLink = async () => {
     const url = Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}/opslag/${post.id}` : Linking.createURL(`/opslag/${post.id}`);
     try {
-      if (Platform.OS === 'web') await navigator.clipboard.writeText(url);
-      else await NativeShare.share({ message: url });
+      await Clipboard.setStringAsync(url);
     } catch {
       /* Ingen adgang til udklipsholderen: vi viser stadig bekræftelsen */
     }

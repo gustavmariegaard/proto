@@ -68,6 +68,13 @@ function sentence(n: Row, requestOpen: boolean, accepted: boolean, invite?: Invi
     }
     case 'page_invite_accepted':
       return `${who} er nu ${roleLabel(n.detail).toLowerCase()} på ${page}.`;
+    // Fra ciircle (ingen afsender): en anmeldelse, du har lavet, er behandlet
+    case 'report_resolved':
+      return n.detail === 'fjernet'
+        ? 'Tak for din anmeldelse. Vi har fjernet opslaget.'
+        : n.detail === 'udelukket'
+          ? 'Tak for din anmeldelse. Vi har udelukket brugeren.'
+          : 'Tak for din anmeldelse. Vi har set på det, og indholdet bryder ikke reglerne.';
   }
 }
 
@@ -215,7 +222,9 @@ export default function Notifications() {
     const showFollowBack = n.type === 'follow' && !n.page_id && !!n.actor && n.actor.id !== me.id;
     const row = (
       <View style={s.row}>
-        {asPageActor(n) ? (
+        {n.type === 'report_resolved' ? (
+          <MintTile icon="check" />
+        ) : asPageActor(n) ? (
           <Avatar name={n.page!.name} path={n.page!.avatar_path ?? null} />
         ) : (
           <Avatar name={n.actor?.name ?? 'ciircle'} path={n.actor?.avatar_path} />

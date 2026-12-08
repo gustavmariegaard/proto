@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { imageSource } from '@/lib/media';
-import { deletePost, hidePost, setLike, setSaved } from '@/lib/posts';
+import { deletePost, hidePost, setLike, setSaved, blockUser } from '@/lib/posts';
 import { useMe } from '@/lib/session';
 import { fmtCount } from '@/lib/time';
 import type { PostCard } from '@/lib/types';
@@ -83,6 +83,15 @@ export const FlickItem = memo(function FlickItem({ flick, height, bottomInset, t
           hidePost(flick.id, me.id, true);
         }}
         onReport={() => router.push(`/opslag/${flick.id}/rapporter`)}
+        onBlock={
+          !flick.page_id
+            ? async () => {
+                await blockUser(me.id, flick.author_id);
+                setHidden(true);
+              }
+            : undefined
+        }
+        blockName={flick.author_name.split(' ')[0]}
         onDelete={async () => {
           await deletePost(flick.id);
           onRemoved();

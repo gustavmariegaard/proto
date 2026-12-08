@@ -164,6 +164,18 @@ await check('Indstillinger', async () => {
   await go('/indstillinger');
   await see('Notifikationer');
 });
+await check('Moderation (moderator)', async () => {
+  await go('/indstillinger/moderation');
+  await see('Anmeldt testopslag');
+  await see('Skjul opslaget');
+});
+await check('Slet konto spørger først', async () => {
+  await go('/indstillinger/privatliv');
+  await page.getByRole('button', { name: 'Slet konto' }).last().click();
+  await see('Slet din konto?');
+  await see('Skriv dit brugernavn');
+  await page.mouse.click(195, 20);
+});
 await check('Skift til siden (menuen)', async () => {
   await go('/');
   await tab('Mere').click();

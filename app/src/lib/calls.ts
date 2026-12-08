@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { callAudioStart, callAudioStop, initRtc, nativeTone, setNativeSpeaker } from './rtc';
+
+// Telefonen: gør WebRTC klar (react-native-webrtc). Web: gør intet.
+initRtc();
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 
@@ -59,7 +63,11 @@ export type CallState = {
 
 export const MAX_IN_CALL = 4;
 
-export const callsSupported = () => Platform.OS === 'web' && typeof window !== 'undefined' && !!window.RTCPeerConnection && !!navigator.mediaDevices?.getUserMedia;
+export const callsSupported = () =>
+  Platform.OS === 'web'
+    ? typeof window !== 'undefined' && !!window.RTCPeerConnection && !!navigator.mediaDevices?.getUserMedia
+    : // Telefonen: findes, når react-native-webrtc er med i appen (ikke i Expo Go)
+      typeof (globalThis as { RTCPeerConnection?: unknown }).RTCPeerConnection === 'function' && !!(globalThis as { navigator?: Navigator }).navigator?.mediaDevices?.getUserMedia;
 
 const RING_TIMEOUT = 30000;
 
@@ -122,7 +130,8 @@ const forMe = (payload: { to?: string }) => !payload.to || payload.to === me?.id
 /* ---------- Lyde (genereret, ingen filer) ---------- */
 
 function playTone(kind: 'ring' | 'ringback') {
-  if (Platform.OS !== 'web') return null;
+  // Telefonen: telefonens egen ringetone og ventetone
+  if (Platform.OS !== 'web') return nativeTone(kind);
   try {
     const AC = (window as any).AudioContext ?? (window as any).webkitAudioContext;
     if (!AC) return null;
@@ -396,6 +405,7 @@ export async function startCall(peer: Peer, conversationId: string, video: boole
   }
   if (now()?.id !== id) return local.getTracks().forEach((t) => t.stop());
   patch({ local });
+  startAudio();
   await joinCall(id);
   if (now()?.id !== id) return;
   tone = playTone('ringback');
@@ -492,6 +502,7 @@ export async function acceptCall() {
   }
   if (now()?.id !== id) return local.getTracks().forEach((t) => t.stop());
   patch({ local });
+  startAudio();
   // De andre, der allerede er med, vises med det samme (de forbinder om lidt)
   addParticipant(state.peer, 'connecting');
   state.with.forEach((p) => addParticipant(p, 'connecting'));
@@ -578,6 +589,13 @@ function applyOutput() {
 export async function toggleSpeaker() {
   if (!state) return;
   const speaker = !state.speaker;
+  // Telefonen: skift mellem højttaler og øret direkte
+  const native = setNativeSpeaker(speaker);
+  if (native !== null) {
+    if (native) patch({ speaker });
+    else showHint('Højttaleren kunne ikke skiftes');
+    return;
+  }
   const el = remoteEl as (HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> }) | null;
   let ok = false;
   try {
@@ -672,8 +690,16 @@ export function dismissCall() {
 
 /* ---------- Afslut og log ---------- */
 
+/** Telefonen: lydsession, skærmen holdes tændt og højttaler som valgt */
+function startAudio() {
+  if (Platform.OS === 'web' || !state) return;
+  callAudioStart(state.video);
+  setNativeSpeaker(state.speaker);
+}
+
 function finish(reason: EndReason, quiet = false) {
   if (!state || state.status === 'ended') return;
+  if (Platform.OS !== 'web') callAudioStop();
   if (incomingTimer) clearTimeout(incomingTimer);
   incomingTimer = null;
   stopAllRinging();
@@ -731,9 +757,9 @@ export function endText(r: EndReason | null) {
     case 'failed':
       return 'Forbindelsen blev afbrudt';
     case 'denied':
-      return 'Giv adgang til mikrofon (og kamera) i browseren for at ringe';
+      return 'Giv adgang til mikrofon (og kamera) for at ringe';
     case 'unsupported':
-      return 'Opkald virker kun i browseren endnu';
+      return 'Opkald kræver den nyeste udgave af appen';
     case 'cancelled':
       return 'Ubesvaret opkald';
     default:

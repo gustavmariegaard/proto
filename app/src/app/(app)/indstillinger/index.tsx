@@ -30,6 +30,8 @@ export default function Settings() {
   const [language, setLanguage] = useState('da');
   const [status, setStatus] = useState<Status>('ingen');
   const [children, setChildren] = useState<string[]>([]);
+  // Moderatorer (udpeget i Supabase) får en ekstra række til anmeldelser
+  const [moderator, setModerator] = useState(false);
 
   const load = useCallback(async () => {
     const [lang, pf, kids] = await Promise.all([
@@ -40,6 +42,8 @@ export default function Settings() {
     setLanguage((lang.data as { language: string } | null)?.language ?? 'da');
     setStatus(((pf.data as { status: Status } | null)?.status ?? 'ingen') as Status);
     setChildren(((kids.data ?? []) as { name: string }[]).map((c) => c.name.split(' ')[0]!));
+    const { data: mod } = await supabase.rpc('am_i_moderator');
+    setModerator(mod === true);
   }, [me.id]);
   useFocusEffect(
     useCallback(() => {
@@ -111,6 +115,12 @@ export default function Settings() {
         />
         <SetRow icon="globe" title="Offentlig person" hint={publicFigureHint[status]} onPress={() => router.push('/indstillinger/offentlig-person')} />
       </Group>
+
+      {moderator && (
+        <Group title="Moderation">
+          <SetRow icon="flag" title="Moderation" hint="Anmeldte opslag og profiler" onPress={() => router.push('/indstillinger/moderation')} />
+        </Group>
+      )}
 
       <Group title="Notifikationer">
         <SetRow icon="bell" title="Notifikationer" hint="Push på telefonen, og hvad du vil have besked om" onPress={() => router.push('/indstillinger/notifikationer')} />

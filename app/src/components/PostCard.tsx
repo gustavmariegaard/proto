@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { imageSource } from '@/lib/media';
-import { deletePost, hidePost, muteInDebate, setLike, setSaved } from '@/lib/posts';
+import { deletePost, hidePost, muteInDebate, setLike, setSaved, blockUser } from '@/lib/posts';
 import { useMe } from '@/lib/session';
 import { useActingAs } from '@/lib/actingAs';
 import { cachedPageLiked, pageLiked, setPageLike } from '@/lib/pageActions';
@@ -287,6 +287,16 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
             : undefined
         }
         muteName={first}
+        // Bloker personen bag opslaget (ikke sider)
+        onBlock={
+          !post.page_id
+            ? async () => {
+                await blockUser(me.id, post.author_id);
+                onRemoved?.('hidden');
+              }
+            : undefined
+        }
+        blockName={first}
         onDelete={async () => {
           await deletePost(post.id);
           onRemoved?.('deleted');

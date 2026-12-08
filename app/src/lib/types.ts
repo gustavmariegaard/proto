@@ -9,6 +9,8 @@ export type Profile = {
   bio: string;
   avatar_path: string | null;
   is_private: boolean;
+  /** Udelukket af en moderator: kan ikke skrive opslag, kommentarer eller beskeder */
+  banned_at?: string | null;
   public_kind: PublicKind;
   created_at: string;
 };
@@ -78,7 +80,7 @@ export type Message = { id: string; conversation_id: string; sender_id: string; 
 
 export type NotificationRow = {
   id: string;
-  type: 'follow' | 'follow_request' | 'like' | 'comment' | 'note' | 'message' | 'group_request' | 'event_invite' | 'mention' | 'mention_bio' | 'page_role' | 'page_invite' | 'page_invite_accepted';
+  type: 'follow' | 'follow_request' | 'like' | 'comment' | 'note' | 'message' | 'group_request' | 'event_invite' | 'mention' | 'mention_bio' | 'page_role' | 'page_invite' | 'page_invite_accepted' | 'report_resolved';
   post_id: string | null;
   group_id?: string | null;
   event_id?: string | null;

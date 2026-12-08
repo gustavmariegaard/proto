@@ -41,5 +41,10 @@ must(await a.c.from('posts').insert({ author_id: a.id, page_id: page.id, text: '
 const conv = must(await a.c.rpc('start_conversation', { member_ids: [b.id] }), 'samtale');
 must(await b.c.from('messages').insert({ conversation_id: conv, sender_id: b.id, body: 'Hej Test!' }), 'besked');
 
+// Testbrugeren er moderator, og der ligger en anmeldelse af et (andet) opslag fra Bo
+const reported = must(await b.c.from('posts').insert({ author_id: b.id, text: 'Anmeldt testopslag' }).select().single(), 'anmeldt opslag');
+must(await admin.from('app_moderators').upsert({ user_id: a.id }), 'moderator');
+must(await a.c.from('reports').insert({ reporter_id: a.id, post_id: reported.id, reason: 'andet', details: 'Test' }), 'anmeldelse');
+
 fs.writeFileSync(new URL('./.creds.json', import.meta.url), JSON.stringify({ email: a.email, password: a.password, postId: post.id, pageHandle: page.handle, conversationId: conv }, null, 2));
 console.log('Testdata klar:', a.username);
