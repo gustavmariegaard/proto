@@ -106,7 +106,7 @@ const light = {
  * Primitiverne (white, ink900 …) er de samme, fordi de bruges på mørke skærme (Flicks, moments, opkald),
  * undtagen dem, der bruges som accenttekst og spor i den lyse app (green700, gray150, gray200).
  */
-const dark: Partial<typeof light> = {
+const dark: Partial<Record<keyof typeof light, string>> = {
   gray150: '#262626',
   gray200: '#2a2a2a',
   green700: '#3ad99b',
