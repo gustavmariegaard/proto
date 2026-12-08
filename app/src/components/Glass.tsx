@@ -4,20 +4,20 @@ import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 type Props = {
-  /** light = hvidt frostet glas, dark = mørkt (fx på Flicks) */
-  tint?: 'light' | 'dark';
+  /** light = hvidt frostet glas, dark = mørkt (fx på Flicks), night = appen i mørk tilstand (sort glas som på X) */
+  tint?: 'light' | 'dark' | 'night';
   style?: ViewStyle | (ViewStyle | false | null | undefined)[];
   children?: ReactNode;
 };
 
-const fill = { light: 'rgba(255,255,255,0.62)', dark: 'rgba(20,20,20,0.42)' } as const;
-const edge = { light: 'rgba(255,255,255,0.7)', dark: 'rgba(255,255,255,0.14)' } as const;
+const fill = { light: 'rgba(255,255,255,0.62)', dark: 'rgba(20,20,20,0.42)', night: 'rgba(0,0,0,0.65)' } as const;
+const edge = { light: 'rgba(255,255,255,0.7)', dark: 'rgba(255,255,255,0.14)', night: '#2f3336' } as const;
 
 /**
  * Frostet glas (som Instagram): indholdet bagved skinner sløret igennem.
  * Telefon: expo-blur. Web: browserens egen sløring (backdrop-filter).
  */
-export function Glass({ tint = darkMode ? 'dark' : 'light', style, children }: Props) {
+export function Glass({ tint = darkMode ? 'night' : 'light', style, children }: Props) {
   const flat = StyleSheet.flatten(style as ViewStyle) ?? {};
   const base: ViewStyle = { overflow: 'hidden', borderWidth: 1, borderColor: edge[tint], backgroundColor: fill[tint] };
   if (Platform.OS === 'web') {
@@ -26,7 +26,7 @@ export function Glass({ tint = darkMode ? 'dark' : 'light', style, children }: P
   }
   return (
     <View style={[base, { backgroundColor: 'transparent' }, flat]}>
-      <BlurView intensity={tint === 'dark' ? 40 : 60} tint={tint === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+      <BlurView intensity={tint === 'light' ? 60 : 40} tint={tint === 'light' ? 'light' : 'dark'} style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: fill[tint] }]} />
       {children}
     </View>

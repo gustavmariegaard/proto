@@ -4,7 +4,7 @@ import { Animated, BackHandler, Easing, PanResponder, Platform, Pressable, Scrol
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMe } from '@/lib/session';
 import { useActingAs } from '@/lib/actingAs';
-import { color, radius, tabbarBar } from '@/theme/tokens';
+import { color, darkMode, radius, tabbarBar } from '@/theme/tokens';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 import { T } from './T';
@@ -190,8 +190,9 @@ const s = StyleSheet.create({
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   ids: { flexGrow: 0, borderTopWidth: 1, borderTopColor: color.borderDefault },
   idsIn: { gap: 8, paddingVertical: 10, paddingHorizontal: 12 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, maxWidth: 180, paddingLeft: 6, paddingRight: 12, borderRadius: radius.pill, backgroundColor: color.bgSubtle },
-  chipOn: { backgroundColor: color.actionPrimary },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, maxWidth: 180, paddingLeft: 6, paddingRight: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: color.bgSubtle, backgroundColor: color.bgSubtle },
+  // Valgt: dæmpet flade med grøn kant (ikke en skarp hvid knap i mørk tilstand)
+  chipOn: { backgroundColor: color.selectedBg, borderWidth: 1, borderColor: darkMode ? color.accent : color.selectedBg },
   /* Ligger over Hjem og topbaren, men under bundmenuen (z-index 20) */
   layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 15 },
   // Gradient i stedet for baggrundsfarve på web: ellers farver Safari sin top og bund sort
@@ -249,7 +250,7 @@ function IdChip({ on, name, path, page, onPress }: { on: boolean; name: string; 
       style={({ pressed }) => [s.chip, on && s.chipOn, pressed && s.pressed]}
     >
       <Avatar name={name} path={path} size={24} />
-      <T v="captionStrong" numberOfLines={1} style={{ flexShrink: 1 }} c={on ? color.textOnAction : color.textPrimary}>
+      <T v="captionStrong" numberOfLines={1} style={{ flexShrink: 1 }} c={on ? color.selectedFg : color.textPrimary}>
         {name}
       </T>
       {on && <Icon name="check" size={13} color={color.accent} stroke={3} />}

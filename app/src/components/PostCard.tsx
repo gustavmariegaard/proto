@@ -239,7 +239,7 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
 
       <View style={s.actions}>
         {/* Hjerter overalt. Kun Offentlig debat har enig/uenig (ovenfor). */}
-        {!debate && <ActionPill showZero={!feed} icon={shownLiked ? 'heart-filled' : 'heart'} label={asPage ? `Synes godt om som ${asPage.name}` : 'Synes godt om'} count={likes} on={shownLiked} tint={shownLiked ? color.ink700 : undefined} onPress={toggleLike} />}
+        {!debate && <ActionPill showZero={!feed} icon={shownLiked ? 'heart-filled' : 'heart'} label={asPage ? `Synes godt om som ${asPage.name}` : 'Synes godt om'} count={likes} on={shownLiked} tint={shownLiked ? color.liked : undefined} onPress={toggleLike} />}
         <ActionPill icon="chat" label="Kommentarer" count={comments} onPress={onComments ?? (() => setSheet(true))} />
         <ActionPill icon="send" label="Del" onPress={() => router.push(`/opslag/${post.id}/del`)} />
         <ActionPill

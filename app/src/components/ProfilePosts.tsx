@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import type { PostCard as Post } from '@/lib/types';
-import { color, font, radius, TAP, darkMode } from '@/theme/tokens';
+import { color, font, radius, TAP } from '@/theme/tokens';
 import { FlickGrid } from './FlickGrid';
 import { HighlightsRow } from './HighlightsRow';
 import { Icon, type IconName } from './Icon';
@@ -176,7 +176,7 @@ const s = StyleSheet.create({
   tabsRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tabs: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 2, padding: 3, borderRadius: radius.pill, backgroundColor: color.bgSubtle },
   tab: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 40, borderRadius: radius.pill },
-  tabOn: { backgroundColor: darkMode ? '#2e2e2e' : color.bgSurface, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 1 } },
+  tabOn: { backgroundColor: color.segmentOn, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 1 } },
   panel: { gap: 14 },
   empty: {
     alignItems: 'center',

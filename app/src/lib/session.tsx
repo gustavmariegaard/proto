@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+import { darkMode, prefersDark } from '@/theme/tokens';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { clearCache, readCache, writeCache } from './cache';
@@ -29,6 +31,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setRecovering(true);
       if (event === 'SIGNED_OUT') clearCache();
+      // Log ind og opret konto er altid lyse; mørk tilstand gælder først i appen.
+      // Skifter man mellem de to (log ind / log ud), genindlæses appen, så farverne passer.
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        if (event === 'SIGNED_IN' && prefersDark && !darkMode) setTimeout(() => window.location.reload(), 30);
+        if (event === 'SIGNED_OUT' && darkMode) setTimeout(() => window.location.reload(), 30);
+      }
       setSession(s);
     });
     return () => data.subscription.unsubscribe();

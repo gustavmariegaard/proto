@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { fmtNumber } from '@/lib/time';
-import { color, font, momentRing, radius } from '@/theme/tokens';
+import { color, darkMode, font, momentRing, radius } from '@/theme/tokens';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { MentionText } from './MentionText';
@@ -59,7 +59,7 @@ export function ProfileCard({ name, username, avatarPath, ring, onRing, ringLabe
       <Svg style={s.banner} width="100%" height={BANNER} pointerEvents="none">
         <Defs>
           <LinearGradient id="pc-banner" x1="0" y1="0" x2="0.3" y2="1">
-            <Stop offset="0" stopColor={color.accentHighlight} stopOpacity="0.5" />
+            <Stop offset="0" stopColor={color.accentHighlight} stopOpacity={darkMode ? 0.28 : 0.5} />
             <Stop offset="0.55" stopColor={color.accentNoteBg} stopOpacity="1" />
             <Stop offset="1" stopColor={color.bgSurface} stopOpacity="1" />
           </LinearGradient>

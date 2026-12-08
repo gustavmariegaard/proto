@@ -33,10 +33,31 @@ export function systemIsDark() {
   }
 }
 
+/**
+ * Er man logget ind? (web: Supabase gemmer sessionen som "sb-…-auth-token" i localStorage eller sessionStorage).
+ * Log ind, opret konto og velkomst er altid lyse: udseendet vælges først i appen.
+ */
+export function hasStoredSession() {
+  if (Platform.OS !== 'web') return true;
+  try {
+    for (const store of [localStorage, sessionStorage]) {
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k && /^sb-.+-auth-token$/.test(k) && store.getItem(k)) return true;
+      }
+    }
+  } catch {
+    /* Uden lager: lys */
+  }
+  return false;
+}
+
 /** Valget, som det var, da appen startede */
 export const schemePref: SchemePref = readSchemePref();
-/** Kører appen i mørk tilstand lige nu? */
-export const darkMode = schemePref === 'moerk' || (schemePref === 'system' && systemIsDark());
+/** Ville valget give mørk (uanset om man er logget ind)? */
+export const prefersDark = schemePref === 'moerk' || (schemePref === 'system' && systemIsDark());
+/** Kører appen i mørk tilstand lige nu? Kun når man er logget ind. */
+export const darkMode = prefersDark && hasStoredSession();
 
 /** Primitiver (--white, --gray-*, --ink-*, --green-*) */
 export const palette = {
@@ -99,45 +120,65 @@ const light = {
   /** Rapportér / slet (prototypen: #c62828) */
   danger: '#c62828',
   black: '#000000',
+  /** Udfyldt hjerte (synes godt om) */
+  liked: palette.ink700,
+  /** Valgt chip/afkrydsning (fx profilvalget i Mere-menuen) */
+  selectedBg: palette.ink900,
+  selectedFg: palette.white,
+  /** Den valgte i et skift (Feed/Sider, profilens faner) */
+  segmentOn: palette.white,
+  /** Afkrydsningsfelt, når det er valgt */
+  checkOnBg: palette.ink900,
+  checkOnFg: palette.white,
 };
 
 /**
- * Mørk tilstand: sort baggrund, mørke flader, lys tekst. Det grønne bevares.
+ * Mørk tilstand ("lights out" som på X): helt sort baggrund, kort adskilt af tynde streger
+ * i stedet for lysere flader, dæmpet grå tekst og det grønne bevaret som accent.
  * Primitiverne (white, ink900 …) er de samme, fordi de bruges på mørke skærme (Flicks, moments, opkald),
  * undtagen dem, der bruges som accenttekst og spor i den lyse app (green700, gray150, gray200).
  */
+const MINT_TINT = 'rgba(33,241,168,0.12)';
+const MINT_EDGE = 'rgba(33,241,168,0.28)';
 const dark: Partial<Record<keyof typeof light, string>> = {
-  gray150: '#262626',
-  gray200: '#2a2a2a',
-  green700: '#3ad99b',
+  gray100: '#16181c',
+  gray150: '#202327',
+  gray200: '#2f3336',
+  green700: palette.green500,
   bgApp: '#000000',
-  bgSurface: '#121212',
-  bgSubtle: '#1f1f1f',
-  bgSunken: '#0a0a0a',
-  borderDefault: '#2a2a2a',
-  borderStrong: '#3d3d3d',
-  textPrimary: '#f2f2f2',
-  textSecondary: '#a3a3a3',
-  textOnAction: '#0a0a0a',
+  bgSurface: '#000000',
+  bgSubtle: '#16181c',
+  bgSunken: '#0b0d0f',
+  borderDefault: '#2f3336',
+  borderStrong: '#3e4144',
+  textPrimary: '#e7e9ea',
+  textSecondary: '#71767b',
+  textOnAction: '#0f1419',
   textOnHighlight: palette.ink900,
-  actionPrimary: '#f2f2f2',
-  actionOff: '#5c5c5c',
-  accentVerifiedBg: '#1d5a43',
-  accentVerifiedText: '#f2f2f2',
-  accentNoteBg: '#0d2a20',
+  actionPrimary: '#e7e9ea',
+  actionOff: '#3e4144',
+  accentVerifiedBg: MINT_TINT,
+  accentVerifiedText: palette.green500,
+  accentNoteBg: MINT_TINT,
   accentNoteText: palette.green300,
-  avatarSandBg: '#0d2a20',
-  avatarSandFg: palette.green300,
-  avatarBlueBg: '#262626',
-  avatarBlueFg: '#f2f2f2',
-  avatarSageBg: '#1f1f1f',
-  avatarSageFg: '#d4d4d4',
-  avatarRoseBg: '#2a2a2a',
-  avatarRoseFg: '#d4d4d4',
-  accentBg: '#1d5a43',
-  noteBg: '#0d2a20',
+  avatarSandBg: MINT_TINT,
+  avatarSandFg: palette.green500,
+  avatarBlueBg: '#202327',
+  avatarBlueFg: '#e7e9ea',
+  avatarSageBg: '#16181c',
+  avatarSageFg: '#d6d9db',
+  avatarRoseBg: '#2f3336',
+  avatarRoseFg: '#d6d9db',
+  accentBg: MINT_EDGE,
+  noteBg: MINT_TINT,
   noteText: palette.green300,
-  danger: '#ff6b6b',
+  danger: '#f4212e',
+  liked: palette.green500,
+  selectedBg: '#202327',
+  selectedFg: '#e7e9ea',
+  segmentOn: '#202327',
+  checkOnBg: palette.green500,
+  checkOnFg: '#000000',
 };
 
 export const color: { [K in keyof typeof light]: string } = darkMode ? { ...light, ...dark } : light;

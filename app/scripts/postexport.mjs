@@ -41,10 +41,12 @@ const appleHead = [
   // farverne, før noget vises (Indstillinger → Udseende, gemt på enheden).
   `<meta name="theme-color" content="#fafaf9">`,
   `<meta name="color-scheme" content="light only">`,
-  `<script>(function(){try{var p=localStorage.getItem('ciircle.udseende');var d=p==='moerk'||(p==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(!d)return;document.documentElement.className+=' ciircle-dark';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#000000');var c=document.querySelector('meta[name="color-scheme"]');if(c)c.setAttribute('content','dark only');}catch(e){}})();</script>`,
+  // Mørk kun når man er logget ind (log ind og opret konto er altid lyse). Statuslinjen på iPhone
+  // (appen på hjemmeskærmen) læses ved opstart, så den sættes her: "default" = lys, "black" = sort.
+  `<script>(function(){try{var p=localStorage.getItem('ciircle.udseende');var d=p==='moerk'||(p==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(!d)return;var s=false;[localStorage,sessionStorage].forEach(function(st){for(var i=0;i<st.length;i++){var k=st.key(i);if(k&&/^sb-.+-auth-token$/.test(k)&&st.getItem(k))s=true;}});if(!s)return;document.documentElement.className+=' ciircle-dark';var m=document.querySelectorAll('meta[name="theme-color"]');for(var j=0;j<m.length;j++)m[j].setAttribute('content','#000000');var c=document.querySelector('meta[name="color-scheme"]');if(c)c.setAttribute('content','dark only');var a=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(a)a.setAttribute('content','black');}catch(e){}})();</script>`,
   `<link rel="manifest" href="${base}manifest.webmanifest">`,
   `<link rel="apple-touch-icon" href="${base}apple-touch-icon.png">`,
-  `<style>:root{color-scheme:light only}html,body,#ciircle-splash{background-color:#fafaf9}html.ciircle-dark{color-scheme:dark only}html.ciircle-dark,html.ciircle-dark body,html.ciircle-dark #ciircle-splash{background-color:#000}</style>`,
+  `<style>html,body,#root,*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}input,textarea,[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}:root{color-scheme:light only}html,body,#ciircle-splash{background-color:#fafaf9}html.ciircle-dark{color-scheme:dark only}html.ciircle-dark,html.ciircle-dark body,html.ciircle-dark #root,html.ciircle-dark #ciircle-splash{background-color:#000}</style>`,
 ].join('');
 html = html.replace(/<meta name="theme-color"[^>]*>/g, '');
 html = html.replace('</head>', `${appleHead}${preload}</head>`);

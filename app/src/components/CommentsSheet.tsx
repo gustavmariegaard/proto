@@ -225,7 +225,7 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
                 onPress={() => toggleLike(c)}
                 style={s.like}
               >
-                <Icon name={c.liked ? 'heart-filled' : 'heart'} size={20} color={c.liked ? color.ink700 : color.textPrimary} />
+                <Icon name={c.liked ? 'heart-filled' : 'heart'} size={20} color={c.liked ? color.liked : color.textPrimary} />
                 {c.likes > 0 && (
                   <T v="caption" c={color.textSecondary}>
                     {c.likes}

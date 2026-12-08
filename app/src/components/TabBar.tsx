@@ -56,7 +56,7 @@ export function TabBar({ current, onPress }: { current?: string; onPress: (name:
       pointerEvents={hidden ? 'none' : 'box-none'}
     >
       <Animated.View style={{ height: pillH, borderRadius: 26 }}>
-      <Glass tint={dark || darkMode ? 'dark' : 'light'} style={[s.pill, dark && s.pillDark]}>
+      <Glass tint={dark ? 'dark' : darkMode ? 'night' : 'light'} style={[s.pill, dark && s.pillDark]}>
       <View style={s.row} accessibilityRole="tablist" accessibilityLabel="Hovedmenu">
         {tabItems.map((it) => {
           const on = current === it.name;

@@ -22,8 +22,8 @@ export function setupWebHead() {
   set('link[rel="manifest"]', link, { rel: 'manifest', href: `${base}manifest.webmanifest` });
   set('meta[name="apple-mobile-web-app-title"]', meta, { name: 'apple-mobile-web-app-title', content: 'ciircle' });
   set('meta[name="apple-mobile-web-app-capable"]', meta, { name: 'apple-mobile-web-app-capable', content: 'yes' });
-  // Statuslinjen øverst på iPhone (appen på hjemmeskærmen): lys som appen, med mørk tekst
-  set('meta[name="apple-mobile-web-app-status-bar-style"]', meta, { name: 'apple-mobile-web-app-status-bar-style', content: 'default' });
+  // Statuslinjen øverst på iPhone (appen på hjemmeskærmen) følger udseendet: lys med mørk tekst eller sort
+  set('meta[name="apple-mobile-web-app-status-bar-style"]', meta, { name: 'apple-mobile-web-app-status-bar-style', content: darkMode ? 'black' : 'default' });
   set('meta[name="mobile-web-app-capable"]', meta, { name: 'mobile-web-app-capable', content: 'yes' });
   document.title = 'ciircle';
   document.querySelectorAll('meta[name="theme-color"][media]').forEach((e) => e.remove());
@@ -32,7 +32,21 @@ export function setupWebHead() {
   // Siden må aldrig kunne rulle sidelæns eller zoome ind på felter
   const style = document.createElement('style');
   // Lys app-baggrund som standard, så browserens top og bund passer (mørke skærme sætter selv deres farve)
-  style.textContent = `html,body{overflow-x:hidden;overscroll-behavior:none;background-color:${color.bgApp};color-scheme:${darkMode ? 'dark' : 'light'}}`;
+  style.textContent = `html,body,#root{overflow-x:hidden;overscroll-behavior:none;background-color:${color.bgApp};color-scheme:${darkMode ? 'dark' : 'light'}}`;
   document.head.appendChild(style);
+  // Et langt tryk må aldrig markere tekst eller åbne telefonens kopier-menu (som i en rigtig app).
+  // Felter man skriver i, kan stadig markeres, indsættes i og have en markør.
+  const noSelect = document.createElement('style');
+  noSelect.textContent =
+    'html,body,#root,*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+    'input,textarea,[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}';
+  document.head.appendChild(noSelect);
+  const editable = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest('input,textarea,[contenteditable]');
+  document.addEventListener('contextmenu', (e) => {
+    if (!editable(e.target)) e.preventDefault();
+  });
+  document.addEventListener('selectstart', (e) => {
+    if (!editable(e.target)) e.preventDefault();
+  });
   set('meta[name="viewport"]', meta, { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover' });
 }
