@@ -171,10 +171,20 @@ await check('Skift til siden (menuen)', async () => {
 await check('Hjem som side', async () => {
   await go('/profil');
   await go('/');
-  // Sidens opslag ligger under Sider
+  // Siden er sin egen aktør: dens eget feed, aldrig personens (Bos opslag hører til personens netværk)
+  await see('Første opslag fra siden');
+  if (await page.getByText('Hej fra Bo').filter({ visible: true }).count()) throw new Error('personens feed vises som side');
   await page.getByRole('tablist', { name: 'Vis opslag fra' }).getByRole('tab', { name: 'Sider' }).click();
   await see('Første opslag fra siden');
   await page.getByRole('tablist', { name: 'Vis opslag fra' }).getByRole('tab', { name: 'Profiler' }).click();
+});
+await check('Mere-menuen som side', async () => {
+  await tab('Mere').click();
+  await see('Begivenheder');
+  await see('Gemt');
+  if (await page.getByText('Udvid cirkel').filter({ visible: true }).count()) throw new Error('personlige genveje vises som side');
+  await tab('Mere').click();
+  await page.waitForTimeout(600);
 });
 await check('Profil som side', async () => {
   await go('/profil');
