@@ -130,7 +130,8 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.borderDefault,
     borderRadius: radius.lg,
-    backgroundColor: color.bgSurface,
+    backgroundColor: color.sheetCard,
   },
-  choiceOn: { backgroundColor: color.accentVerifiedBg, borderColor: color.accentVerifiedText },
+  // Valgt: lys mint med mørk kant (lys) / dæmpet flade med grøn kant (mørk)
+  choiceOn: { backgroundColor: color.choiceOnBg, borderColor: color.choiceOnBorder },
 });

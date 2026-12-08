@@ -186,7 +186,7 @@ export function MoreSheet({ open, onClose }: { open: boolean; onClose: () => voi
 }
 
 const s = StyleSheet.create({
-  profileCard: { borderWidth: 1, borderColor: color.borderDefault, borderRadius: radius.lg, backgroundColor: color.bgSurface, overflow: 'hidden' },
+  profileCard: { borderWidth: 1, borderColor: color.borderDefault, borderRadius: radius.lg, backgroundColor: color.sheetCard, overflow: 'hidden' },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   ids: { flexGrow: 0, borderTopWidth: 1, borderTopColor: color.borderDefault },
   idsIn: { gap: 8, paddingVertical: 10, paddingHorizontal: 12 },
@@ -196,14 +196,16 @@ const s = StyleSheet.create({
   /* Ligger over Hjem og topbaren, men under bundmenuen (z-index 20) */
   layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 15 },
   // Gradient i stedet for baggrundsfarve på web: ellers farver Safari sin top og bund sort
-  scrim: Platform.OS === 'web' ? ({ backgroundImage: 'linear-gradient(rgba(10,10,10,0.5), rgba(10,10,10,0.5))' } as object) : { backgroundColor: 'rgba(10,10,10,0.5)' },
+  scrim: Platform.OS === 'web' ? ({ backgroundImage: `linear-gradient(${color.scrim}, ${color.scrim})` } as object) : { backgroundColor: color.scrim },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' },
   spacer: { flexShrink: 1 },
   scroll: {
     flexGrow: 0,
-    backgroundColor: color.bgApp,
+    // Mørk tilstand: løftet flade (lysere end den sorte side) med tynd kant
+    backgroundColor: darkMode ? color.sheetBg : color.bgApp,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
+    ...(darkMode ? { borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: color.borderDefault } : null),
   },
   content: { paddingHorizontal: 20, gap: 12 },
   handle: { height: 24, marginBottom: -10, paddingTop: 10, alignItems: 'center', justifyContent: 'flex-start' },
@@ -233,7 +235,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.borderDefault,
     borderRadius: radius.lg,
-    backgroundColor: color.bgSurface,
+    backgroundColor: color.sheetCard,
   },
   tileIcon: { width: 36, height: 36, borderRadius: radius.sm, backgroundColor: color.avatarBlueBg, alignItems: 'center', justifyContent: 'center' },
   pressed: { transform: [{ scale: 0.98 }] },

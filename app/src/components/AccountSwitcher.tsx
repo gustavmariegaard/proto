@@ -109,7 +109,7 @@ function Row({ on, name, path, hint, page, onPress }: { on: boolean; name: strin
 const s = StyleSheet.create({
   list: { paddingTop: 8, paddingHorizontal: 16, paddingBottom: 24 },
   rows: { gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.bgSurface },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.sheetCard },
   rowOn: { borderColor: color.textPrimary },
   text: { flex: 1, minWidth: 0, gap: 2 },
   add: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: color.noteBg, borderWidth: 1, borderColor: color.accentBg },

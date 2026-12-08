@@ -533,7 +533,7 @@ const s = StyleSheet.create({
   callRow: { alignItems: 'center', marginTop: 10 },
   callPill: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 8, paddingRight: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.bgSurface },
   callIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: color.noteBg },
-  callIconMissed: { backgroundColor: '#fdecec' },
+  callIconMissed: { backgroundColor: color.dangerTint },
   composer: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 10, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: color.borderDefault, backgroundColor: color.bgSurface },
   field: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 22, backgroundColor: color.bgSubtle },
   input: { color: color.textPrimary, fontFamily: font.body, fontSize: 16, lineHeight: 22, padding: 0, textAlignVertical: 'top' },

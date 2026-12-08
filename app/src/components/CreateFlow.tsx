@@ -237,7 +237,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.accentBg,
   },
-  tileDanger: { backgroundColor: '#fdeeee', borderColor: '#f7cfcf' },
+  tileDanger: { backgroundColor: color.dangerTint, borderColor: color.dangerEdge },
   option: {
     flexDirection: 'row',
     alignItems: 'center',

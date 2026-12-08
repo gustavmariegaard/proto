@@ -264,7 +264,7 @@ function StatusView({ app, onWithdraw, onAgain }: { app: Application; onWithdraw
       )}
       {app.status === 'afvist' && (
         <AccPanel style={{ gap: 8 }}>
-          <View style={[s.badge, { backgroundColor: '#fdecea' }]}>
+          <View style={[s.badge, { backgroundColor: color.dangerTint }]}>
             <T v="captionStrong" c={color.danger}>
               Afvist
             </T>

@@ -169,7 +169,7 @@ export function Item({ icon, label, onPress, danger }: { icon: IconName; label: 
 
 const s = StyleSheet.create({
   wrap: { gap: 12, paddingTop: 6, paddingHorizontal: 16 },
-  card: { overflow: 'hidden', borderRadius: 20, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.bgSurface },
+  card: { overflow: 'hidden', borderRadius: 20, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.sheetCard },
   row: { flexDirection: 'row', alignItems: 'stretch', gap: 12, paddingLeft: 14 },
   rowText: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 64, paddingVertical: 10, paddingRight: 14 },
   line: { borderTopWidth: 1, borderTopColor: color.borderDefault },

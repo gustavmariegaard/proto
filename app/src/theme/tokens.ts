@@ -130,6 +130,17 @@ const light = {
   /** Afkrydsningsfelt, når det er valgt */
   checkOnBg: palette.ink900,
   checkOnFg: palette.white,
+  /** Ark og Mere-menuen (løftet over siden) og kortene i dem */
+  sheetBg: palette.white,
+  sheetCard: palette.white,
+  /** Valgt række (Choice) */
+  choiceOnBg: palette.green300,
+  choiceOnBorder: palette.ink900,
+  /** Røde felter (Slet, Anmeld) */
+  dangerTint: '#fdeeee',
+  dangerEdge: '#f7cfcf',
+  /** Hinden bag ark og menuen */
+  scrim: 'rgba(10,10,10,0.5)',
 };
 
 /**
@@ -179,6 +190,13 @@ const dark: Partial<Record<keyof typeof light, string>> = {
   segmentOn: '#202327',
   checkOnBg: palette.green500,
   checkOnFg: '#000000',
+  sheetBg: '#16181c',
+  sheetCard: '#1e2124',
+  choiceOnBg: '#1e2124',
+  choiceOnBorder: palette.green500,
+  dangerTint: 'rgba(244,33,46,0.14)',
+  dangerEdge: 'rgba(244,33,46,0.32)',
+  scrim: 'rgba(0,0,0,0.72)',
 };
 
 export const color: { [K in keyof typeof light]: string } = darkMode ? { ...light, ...dark } : light;

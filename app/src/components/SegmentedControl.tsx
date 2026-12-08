@@ -10,13 +10,17 @@ type Props<V extends string> = {
   /** Beskriver gruppen for skærmlæsere, fx "Vis opslag fra" */
   label: string;
   style?: ViewStyle;
-  /** Frostet glas og lidt lavere (Hjem: Brugere/Interesser oven på feedet) */
+  /** Forældet: alle skift har nu samme udtryk som Hjem (Feed/Sider). Ignoreres. */
   glass?: boolean;
 };
 
-/** Skift mellem 2–3 visninger. Den aktive får hvid baggrund. (prototypens SegmentedControl) */
-export function SegmentedControl<V extends string>({ options, value, onChange, label, style, glass }: Props<V>) {
-  const Wrap = glass ? Glass : View;
+/**
+ * Skift mellem 2–3 visninger. Samme udtryk overalt (som Feed / Sider på Hjem):
+ * rund pille af frostet glas med en blød skygge, og den valgte som en rund pille ovenpå.
+ */
+export function SegmentedControl<V extends string>({ options, value, onChange, label, style }: Props<V>) {
+  const glass = true;
+  const Wrap = Glass;
   return (
     <Wrap style={(glass ? [s.glass, style] : [s.wrap, style]) as ViewStyle[]}>
     <View style={[s.inner, glass && s.innerGlass]} accessibilityRole="tablist" accessibilityLabel={label}>

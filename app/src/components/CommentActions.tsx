@@ -107,7 +107,7 @@ function Row({ icon, label, danger, onPress }: { icon: IconName; label: string; 
 
 const s = StyleSheet.create({
   wrap: { gap: 12, paddingTop: 6, paddingHorizontal: 16 },
-  card: { overflow: 'hidden', borderRadius: 20, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.bgSurface },
+  card: { overflow: 'hidden', borderRadius: 20, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.sheetCard },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, paddingHorizontal: 14 },
   label: { fontFamily: font.bodySemi, fontSize: 15, lineHeight: 20 },
   panel: { gap: 10, paddingTop: 8, paddingHorizontal: 4 },

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { color, shadow } from '@/theme/tokens';
+import { color, darkMode, shadow } from '@/theme/tokens';
 import { T } from './T';
 
 type Size = 'half' | 'full' | 'auto';
@@ -35,10 +35,11 @@ function useVisualViewport(active: boolean) {
  * Den mørke hinde. På web som en gradient (ikke baggrundsfarve): Safari farver ellers
  * browserens top og bund efter faste elementer i kanten, og så bliver de sorte.
  */
-const dimStyle = (opacity: number) =>
-  Platform.OS === 'web'
-    ? ({ backgroundImage: `linear-gradient(rgba(10,10,10,${opacity}), rgba(10,10,10,${opacity}))` } as object)
-    : { backgroundColor: `rgba(10,10,10,${opacity})` };
+// Mørk tilstand: tættere hinde, så det løftede ark står tydeligt frem mod den sorte side
+const dimStyle = (opacity: number) => {
+  const c = darkMode ? `rgba(0,0,0,${Math.max(opacity, 0.72)})` : `rgba(10,10,10,${opacity})`;
+  return Platform.OS === 'web' ? ({ backgroundImage: `linear-gradient(${c}, ${c})` } as object) : { backgroundColor: c };
+};
 
 /**
  * Web: laget bag arket får en næsten usynlig tone i appens baggrundsfarve. Safari bruger farven på
@@ -211,10 +212,12 @@ const s = StyleSheet.create({
   layer: { flex: 1, justifyContent: 'flex-end', overflow: 'hidden' },
   avoid: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: color.bgSurface,
+    backgroundColor: color.sheetBg,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     ...shadow.sheet,
+    // Mørk tilstand: tynd kant øverst, så arkets kant ses mod siden
+    ...(darkMode ? { borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: color.borderDefault } : null),
   },
   handle: { height: 27, paddingTop: 12, alignItems: 'center', flexShrink: 0 },
   bar: { width: 44, height: 5, borderRadius: 3, backgroundColor: color.borderStrong },
@@ -232,7 +235,7 @@ const s = StyleSheet.create({
     flexShrink: 0,
     borderTopWidth: 1,
     borderTopColor: color.borderDefault,
-    backgroundColor: color.bgSurface,
+    backgroundColor: color.sheetBg,
     paddingTop: 10,
     paddingHorizontal: 20,
   },
