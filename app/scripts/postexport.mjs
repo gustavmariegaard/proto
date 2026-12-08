@@ -14,7 +14,7 @@ let html = fs.readFileSync(htmlPath, 'utf8');
 const base = (html.match(/src="([^"]*?)_expo\//) || [])[1] ?? '/';
 
 // De skrifttyper, appen faktisk bruger (se src/app/_layout.tsx)
-const used = ['BricolageGrotesque_700Bold', 'Figtree_400Regular', 'Figtree_500Medium', 'Figtree_600SemiBold', 'Figtree_700Bold'];
+const used = ['SchibstedGrotesk_700Bold', 'BricolageGrotesque_700Bold', 'Figtree_400Regular', 'Figtree_500Medium', 'Figtree_600SemiBold', 'Figtree_700Bold'];
 const fonts = [];
 (function walk(dir) {
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {

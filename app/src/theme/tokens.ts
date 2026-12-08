@@ -72,7 +72,9 @@ export const radius = { sm: 10, md: 14, lg: 18, xl: 22, sheet: 28, pill: 999 } a
 
 /** Fontnavne, som de indlæses i src/app/_layout.tsx */
 export const font = {
-  title: 'BricolageGrotesque_700Bold',
+  title: 'SchibstedGrotesk_700Bold',
+  /** Kun logoet "ciircle" (brandet er uændret) */
+  logo: 'BricolageGrotesque_700Bold',
   body: 'Figtree_400Regular',
   bodyMedium: 'Figtree_500Medium',
   bodySemi: 'Figtree_600SemiBold',

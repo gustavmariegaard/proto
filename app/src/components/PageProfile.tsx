@@ -122,9 +122,9 @@ export function PageProfile({ page, acting = false, onChanged }: Props) {
         bio={page.bio}
         stats={[
           { n: postCount, label: 'Opslag' },
-          { n: followers, label: followers === 1 ? 'Følger' : 'Følgere' },
+          { n: followers, label: followers === 1 ? 'Følger' : 'Følgere', onPress: () => router.push({ pathname: '/forbindelser', params: { side: page.handle } }) },
           // Hvem siden selv følger (profiler og sider)
-          { n: followingCount, label: 'Følger' },
+          { n: followingCount, label: 'Følger', onPress: () => router.push({ pathname: '/forbindelser', params: { side: page.handle, fane: 'foelger' } }) },
         ]}
         corner={
           // Som siden: tandhjulet er appens indstillinger (som på din personlige profil)

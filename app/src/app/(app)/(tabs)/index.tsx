@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, FlatList, RefreshControl, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Glass } from '@/components/Glass';
 import { MomentBubble } from '@/components/MomentBubble';
 import { PostCard } from '@/components/PostCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -13,13 +14,13 @@ import { readCache, readCacheSync, writeCache } from '@/lib/cache';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import type { PostCard as Post } from '@/lib/types';
-import { color, TAB_SPACE } from '@/theme/tokens';
+import { color, shadow, TAB_SPACE } from '@/theme/tokens';
 
 const PAGE = 20;
 type Feed = 'venner' | 'interesser';
-/** Profiler/Sider-vælgeren: 52 høj + 8 luft under (prototypens .home__switch) */
+/** Feed/Sider-vælgeren: 52 høj + 8 luft under (prototypens .home__switch) */
 /**
- * Profiler/Sider: 8 px luft over, 40 px kontakt, 4 px under.
+ * Feed/Sider: 8 px luft over, 40 px kontakt, 4 px under.
  * Indholdet ligger over topbaren, så skyggen aldrig skæres af. Ved rul toner kontakten ud med et lille løft.
  */
 const SWITCH_H = 52;
@@ -33,14 +34,15 @@ export default function Home() {
   const { acting } = useActingAs(me.id);
   const asPage = acting.kind === 'side' ? acting : null;
   // Sidst viste feed vises med det samme ved åbning og opdateres i baggrunden
-  const cacheKey = (f: Feed) => (asPage ? `home.page.${asPage.id}.${f}` : `home.${me.id}.${f}`);
+  const cacheKey = (f: Feed) => (asPage ? `home.page.${asPage.id}.alle` : `home.${me.id}.${f}`);
   const initial = readCacheSync<{ posts: Post[]; rings: Ring[] }>(cacheKey(feed));
   const [posts, setPosts] = useState<Post[] | null>(initial?.posts ?? null);
   const [rings, setRings] = useState<Ring[]>(initial?.rings ?? []);
   const [refreshing, setRefreshing] = useState(false);
   const [more, setMore] = useState(true);
   const loadingMore = useRef(false);
-  const rpc = asPage ? (feed === 'interesser' ? 'feed_page_pages' : 'feed_page_home') : feed === 'interesser' ? 'feed_interests' : 'feed_home';
+  // Som side: ét samlet feed (sidens egne opslag + profiler og sider, siden følger)
+  const rpc = asPage ? 'feed_page_all' : feed === 'interesser' ? 'feed_interests' : 'feed_home';
   const rpcArgs = (before: string) => (asPage ? { as_page: asPage.id, before, max_rows: PAGE } : { before, max_rows: PAGE });
 
   // Vælgeren glider væk, når man ruller ned, og kommer igen, når man ruller op
@@ -133,10 +135,10 @@ export default function Home() {
 
   const header = (
     <View style={s.header}>
-      {feed === 'interesser' && (
+      {feed === 'interesser' && !asPage && (
         <View style={s.pages}>
           <T v="caption" c={color.textSecondary}>
-            {asPage ? `Nyt fra ${asPage.name} og de sider, siden følger` : 'Nyt fra de sider, du følger'}
+            Nyt fra de sider, du følger
           </T>
         </View>
       )}
@@ -188,7 +190,7 @@ export default function Home() {
   return (
     <View style={s.root}>
       <TopBar />
-      {/* Over topbaren (z-index), så skyggen om Profiler/Sider aldrig skæres af */}
+      {/* Over topbaren (z-index), så skyggen om Feed/Sider aldrig skæres af */}
       <View style={{ flex: 1, zIndex: 11 }}>
         <FlatList
           data={posts ?? []}
@@ -209,9 +211,7 @@ export default function Home() {
             ) : (
               <T v="bodyS" c={color.textSecondary} style={s.empty}>
                 {asPage
-                  ? feed === 'interesser'
-                    ? 'Følg andre sider som siden for at se deres opslag her.'
-                    : 'Følg profiler som siden for at se deres opslag her.'
+                  ? 'Følg profiler og sider som siden for at se deres opslag her.'
                   : feed === 'interesser'
                     ? 'Ingen opslag fra dine sider endnu.'
                     : 'Ingen opslag endnu.'}
@@ -229,16 +229,25 @@ export default function Home() {
             },
           ]}
         >
-          <SegmentedControl
+          {asPage ? (
+            // Som side: ét samlet feed, ingen valg
+            <Glass style={s.asPage}>
+              <View style={s.asPageIn} accessibilityRole="header">
+                <T v="label">Feed</T>
+              </View>
+            </Glass>
+          ) : (
+            <SegmentedControl
               glass
               label="Vis opslag fra"
               value={feed}
               onChange={switchFeed}
               options={[
-                { value: 'venner', label: 'Profiler' },
+                { value: 'venner', label: 'Feed' },
                 { value: 'interesser', label: 'Sider' },
               ]}
             />
+          )}
         </Animated.View>
       </View>
     </View>
@@ -254,4 +263,7 @@ const s = StyleSheet.create({
   moments: { marginHorizontal: -20 },
   momentsContent: { gap: 6, paddingHorizontal: 16, paddingBottom: 2 },
   empty: { textAlign: 'center', paddingTop: 24 },
+  // Samme skygge som Feed/Sider, så den skiller sig fra baggrunden
+  asPage: { height: 40, borderRadius: 999, ...shadow.tabbar, shadowOffset: { width: 0, height: 0 }, shadowRadius: 12 },
+  asPageIn: { height: '100%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
 });

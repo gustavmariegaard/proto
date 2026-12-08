@@ -68,6 +68,21 @@ const pages = await ids('feed_page_pages', { as_page: page.id });
 check('Sider: opslag fra sider, siden følger', pages.includes(otherPost.id) && pages.includes(ownPost.id));
 check('andre kan ikke læse sidens feed', (await ids('feed_page_home', { as_page: page.id }, dan.c)).length === 0);
 
+// Ét samlet feed som side: egne + profiler og sider, siden følger (ikke personens netværk)
+const all = await ids('feed_page_all', { as_page: page.id });
+check('samlet feed: egne, fulgte profiler og fulgte sider', all.includes(ownPost.id) && all.includes(boPost.id) && all.includes(otherPost.id), JSON.stringify(all));
+check('samlet feed: ingen dubletter', new Set(all).size === all.length);
+check('samlet feed: andre kan ikke læse det', (await ids('feed_page_all', { as_page: page.id }, dan.c)).length === 0);
+
+// Følgere af siden: sidens admin kan fjerne en følger, andre kan ikke
+await dan.c.from('page_follows').insert({ page_id: page.id, user_id: dan.id });
+await bo.c.from('page_follows').delete().eq('page_id', page.id).eq('user_id', dan.id);
+let { count: still } = await admin.from('page_follows').select('*', { count: 'exact', head: true }).eq('page_id', page.id).eq('user_id', dan.id);
+check('en anden kan ikke fjerne sidens følger', still === 1);
+await anna.c.from('page_follows').delete().eq('page_id', page.id).eq('user_id', dan.id);
+({ count: still } = await admin.from('page_follows').select('*', { count: 'exact', head: true }).eq('page_id', page.id).eq('user_id', dan.id));
+check('sidens admin kan fjerne en følger', still === 0);
+
 const { data: n } = await admin.from('notifications').select('type, page_id').eq('user_id', bo.id).eq('type', 'follow');
 check('Bo får "Siden følger dig" med sidens id', (n ?? []).some((x) => x.page_id === page.id), JSON.stringify(n));
 

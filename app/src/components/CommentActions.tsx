@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, font, radius } from '@/theme/tokens';
 import { Button } from './Button';
 import { MintTile } from './CreateFlow';
-import { Icon, type IconName } from './Icon';
+import type { IconName } from './Icon';
 import { Sheet } from './Sheet';
 import { T } from './T';
 
@@ -62,7 +62,7 @@ export function CommentActions({
             )}
             {canDelete && (
               <View style={s.card}>
-                <Row icon="close" label="Slet kommentar" hint="Du bliver spurgt først" danger onPress={() => setStep('delete')} />
+                <Row icon="close" label="Slet kommentar" danger onPress={() => setStep('delete')} />
               </View>
             )}
             <Button variant="secondary" block onPress={onClose}>
@@ -75,9 +75,6 @@ export function CommentActions({
             <MintTile icon="close" size={48} tone="danger" />
             <T v="headingM" accessibilityRole="header">
               Slet kommentaren?
-            </T>
-            <T v="bodyS" c={color.textSecondary}>
-              Kommentaren og svarene på den forsvinder for alle. Det kan ikke fortrydes.
             </T>
             <View style={s.buttons}>
               <Button variant="secondary" onPress={() => setStep('menu')} style={{ flex: 1 }}>
@@ -96,26 +93,14 @@ export function CommentActions({
   );
 }
 
-function Row({ icon, label, hint, danger, onPress }: { icon: IconName; label: string; hint?: string; danger?: boolean; onPress: () => void }) {
+/** Én valgmulighed: ikon og tekst, intet mere */
+function Row({ icon, label, danger, onPress }: { icon: IconName; label: string; danger?: boolean; onPress: () => void }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={hint ? `${label}. ${hint}` : label}
-      onPress={onPress}
-      style={({ pressed }) => [s.row, pressed && { backgroundColor: color.bgSubtle }]}
-    >
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: color.bgSubtle }]}>
       <MintTile icon={icon} tone={danger ? 'danger' : 'mint'} />
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <T style={s.label} c={danger ? color.danger : color.textPrimary}>
-          {label}
-        </T>
-        {!!hint && (
-          <T v="caption" c={color.textSecondary}>
-            {hint}
-          </T>
-        )}
-      </View>
-      <Icon name="chevron-right" size={18} color={color.textSecondary} />
+      <T style={[s.label, { flex: 1 }]} c={danger ? color.danger : color.textPrimary}>
+        {label}
+      </T>
     </Pressable>
   );
 }
@@ -123,7 +108,7 @@ function Row({ icon, label, hint, danger, onPress }: { icon: IconName; label: st
 const s = StyleSheet.create({
   wrap: { gap: 12, paddingTop: 6, paddingHorizontal: 16 },
   card: { overflow: 'hidden', borderRadius: 20, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.bgSurface },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, paddingHorizontal: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, paddingHorizontal: 14 },
   label: { fontFamily: font.bodySemi, fontSize: 15, lineHeight: 20 },
   panel: { gap: 10, paddingTop: 8, paddingHorizontal: 4 },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 10 },

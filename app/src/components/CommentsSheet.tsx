@@ -69,6 +69,11 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
   const focused = useIsFocused();
   // Hold fingeren på en kommentar: Kopiér og (hvis man må) Slet
   const [held, setHeld] = useState<CommentRow | null>(null);
+  // Hold fingeren nede: ingen tekstmarkering (og ingen blå skærm), kun menuen
+  const holdComment = (c: Parameters<typeof setHeld>[0]) => {
+    if (Platform.OS === 'web') window.getSelection?.()?.removeAllRanges();
+    setHeld(c);
+  };
   // Man må slette sine egne kommentarer og alle kommentarer på sine egne opslag (også sidens opslag)
   const mayDelete = (c: CommentRow) =>
     c.author_id === me.id || postAuthorId === me.id || (!!postPageId && pages.some((p) => p.id === postPageId)) || (!!c.page_id && pages.some((p) => p.id === c.page_id));
@@ -180,11 +185,11 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
           return (
             <Pressable
               key={c.id}
-              onLongPress={() => (mayDelete(c) || (Platform.OS === 'web' && !!c.text) ? setHeld(c) : undefined)}
+              onLongPress={() => (mayDelete(c) || (Platform.OS === 'web' && !!c.text) ? holdComment(c) : undefined)}
               delayLongPress={400}
               unstable_pressDelay={150}
               accessibilityHint={mayDelete(c) ? 'Hold fingeren nede for at slette' : undefined}
-              style={({ pressed }) => [s.comment, c.parent_id && s.reply, pressed && s.pressed]}
+              style={({ pressed }) => [noSelect, s.comment, c.parent_id && s.reply, pressed && s.pressed]}
             >
               <Avatar name={who} path={asSide ? c.page_avatar_path : c.author_avatar_path} />
               <View style={s.text}>
@@ -253,3 +258,6 @@ const s = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 16 },
   like: { alignItems: 'center', gap: 2, minWidth: TAP, minHeight: TAP, marginTop: -2, marginRight: -12 },
 });
+
+/** Ingen tekstmarkering eller iOS-menu, når man holder fingeren på en kommentar */
+const noSelect = (Platform.OS === 'web' ? { userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } : {}) as object;

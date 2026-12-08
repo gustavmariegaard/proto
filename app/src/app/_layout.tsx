@@ -1,4 +1,5 @@
 import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque';
+import { SchibstedGrotesk_700Bold } from '@expo-google-fonts/schibsted-grotesk';
 import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, useFonts } from '@expo-google-fonts/figtree';
 import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
@@ -16,7 +17,7 @@ import { color } from '@/theme/tokens';
 
 /** Hele appen: fonte, login og hvilke skærme man må se */
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ BricolageGrotesque_700Bold, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold });
+  const [fontsLoaded] = useFonts({ BricolageGrotesque_700Bold, SchibstedGrotesk_700Bold, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold });
   return (
     <SafeAreaProvider>
       {fontsLoaded ? (

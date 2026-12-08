@@ -70,7 +70,7 @@ await check('Hjem: Sider', async () => {
   const sw = page.getByRole('tablist', { name: 'Vis opslag fra' });
   await sw.getByRole('tab', { name: 'Sider' }).click();
   await page.waitForTimeout(1000);
-  await sw.getByRole('tab', { name: 'Profiler' }).click();
+  await sw.getByRole('tab', { name: 'Feed' }).click();
 });
 await check('Kommentarer på et opslag', async () => {
   await go(`/opslag/${creds.postId}?kommentarer=1`);
@@ -174,9 +174,8 @@ await check('Hjem som side', async () => {
   // Siden er sin egen aktør: dens eget feed, aldrig personens (Bos opslag hører til personens netværk)
   await see('Første opslag fra siden');
   if (await page.getByText('Hej fra Bo').filter({ visible: true }).count()) throw new Error('personens feed vises som side');
-  await page.getByRole('tablist', { name: 'Vis opslag fra' }).getByRole('tab', { name: 'Sider' }).click();
-  await see('Første opslag fra siden');
-  await page.getByRole('tablist', { name: 'Vis opslag fra' }).getByRole('tab', { name: 'Profiler' }).click();
+  // Som side er der ét samlet feed og intet valg mellem Feed og Sider
+  if (await page.getByRole('tablist', { name: 'Vis opslag fra' }).filter({ visible: true }).count()) throw new Error('Feed/Sider-valget vises som side');
 });
 await check('Mere-menuen som side', async () => {
   await tab('Mere').click();

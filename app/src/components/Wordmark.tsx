@@ -10,7 +10,7 @@ export function Wordmark({ size = 26 }: { size?: number }) {
     <Text
       accessibilityRole="image"
       accessibilityLabel="ciircle"
-      style={{ fontFamily: font.title, fontSize: size, lineHeight: Math.round(size * 1.2), letterSpacing: -0.02 * size, color: color.textPrimary }}
+      style={{ fontFamily: font.logo, fontSize: size, lineHeight: Math.round(size * 1.2), letterSpacing: -0.02 * size, color: color.textPrimary }}
     >
       ciircle
     </Text>

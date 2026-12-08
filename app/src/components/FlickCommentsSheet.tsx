@@ -41,6 +41,11 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
   const focused = useIsFocused();
   // Hold fingeren på en kommentar: Kopiér og (hvis man må) Slet
   const [held, setHeld] = useState<CommentRow | null>(null);
+  // Hold fingeren nede: ingen tekstmarkering (og ingen blå skærm), kun menuen
+  const holdComment = (c: Parameters<typeof setHeld>[0]) => {
+    if (Platform.OS === 'web') window.getSelection?.()?.removeAllRanges();
+    setHeld(c);
+  };
   const { pages } = useActingAs(me.id);
   // Flickens ejer (person eller side): må slette alle kommentarer på den
   const [owner, setOwner] = useState<{ author_id: string; page_id: string | null } | null>(null);
@@ -124,11 +129,11 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
     return (
       <View key={c.id}>
         <Pressable
-          onLongPress={() => (mayDelete(c) || (Platform.OS === 'web' && !!c.text) ? setHeld(c) : undefined)}
+          onLongPress={() => (mayDelete(c) || (Platform.OS === 'web' && !!c.text) ? holdComment(c) : undefined)}
           delayLongPress={400}
           unstable_pressDelay={150}
           accessibilityHint={mayDelete(c) ? 'Hold fingeren nede for at slette' : undefined}
-          style={({ pressed }) => [s.row, pressed && s.pressed]}
+          style={({ pressed }) => [noSelect, s.row, pressed && s.pressed]}
         >
           <Avatar name={c.author_name} path={c.author_avatar_path} />
           <View style={s.text}>
@@ -253,3 +258,6 @@ const s = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 16 },
   like: { alignItems: 'center', gap: 2, minWidth: TAP, minHeight: TAP, marginTop: -2, marginRight: -12 },
 });
+
+/** Ingen tekstmarkering eller iOS-menu, når man holder fingeren på en kommentar */
+const noSelect = (Platform.OS === 'web' ? { userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } : {}) as object;
