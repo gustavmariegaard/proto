@@ -27,8 +27,8 @@ const inviteDetail = (d?: string | null) => {
   return { role, state: state as 'godkendt' | 'afvist' | undefined };
 };
 
-/** Like eller kommentar givet som en side */
-const asPageActor = (n: Row) => (n.type === 'like' || n.type === 'comment') && !!n.page_id && !!n.page;
+/** Like, kommentar eller følg givet som en side */
+const asPageActor = (n: Row) => (n.type === 'like' || n.type === 'comment' || n.type === 'follow') && !!n.page_id && !!n.page;
 
 /** Teksten efter navnet (prototypen: "Mette Lund kommenterede dit opslag.") */
 function sentence(n: Row, requestOpen: boolean, accepted: boolean, invite?: InviteState) {
@@ -36,7 +36,8 @@ function sentence(n: Row, requestOpen: boolean, accepted: boolean, invite?: Invi
   const page = n.page?.name ?? 'en side';
   switch (n.type) {
     case 'follow':
-      return `${who} begyndte at følge dig.`;
+      // En side, der følger dig (siden er sin egen aktør)
+      return `${n.page_id && n.page ? n.page.name : who} begyndte at følge dig.`;
     case 'follow_request':
       return accepted ? `${who} følger dig nu.` : requestOpen ? `${who} vil gerne følge dig.` : `${who} bad om at følge dig.`;
     // Liket eller kommenteret som en side: siden står som afsender
@@ -194,6 +195,7 @@ export default function Notifications() {
     else if (n.type === 'event_invite' && n.event_id) router.push(`/begivenheder/${n.event_id}`);
     else if ((n.type === 'page_role' || n.type === 'page_invite' || n.type === 'page_invite_accepted') && n.page?.handle) router.push(`/sider/${n.page.handle}`);
     else if (n.post_id) router.push(`/opslag/${n.post_id}`);
+    else if (n.type === 'follow' && n.page_id && n.page?.handle) router.push(`/sider/${n.page.handle}`);
     else if (n.actor) router.push(`/bruger/${n.actor.username}`);
   };
 
@@ -209,8 +211,8 @@ export default function Notifications() {
     const inv = inviteState(n);
     const text = sentence(n, isRequest, n.type === 'follow_request' && !!n.actor && accepted.has(n.actor.id), inv);
     // "Følg tilbage", når nogen er begyndt at følge dig, og du ikke følger dem
-    const fb = n.type === 'follow' && n.actor && n.actor.id !== me.id ? myFollows[n.actor.id] : undefined;
-    const showFollowBack = n.type === 'follow' && !!n.actor && n.actor.id !== me.id;
+    const fb = n.type === 'follow' && !n.page_id && n.actor && n.actor.id !== me.id ? myFollows[n.actor.id] : undefined;
+    const showFollowBack = n.type === 'follow' && !n.page_id && !!n.actor && n.actor.id !== me.id;
     const row = (
       <View style={s.row}>
         {asPageActor(n) ? (

@@ -53,6 +53,12 @@ export async function pageRings(): Promise<Ring[]> {
   return ((data ?? []) as any[]).map((r) => ({ id: r.page_id, kind: 'side', name: r.name, handle: r.handle, avatar_path: r.avatar_path, unseen: r.unseen }));
 }
 
+/** Som side: sidens eget moment (mine) og moments fra profiler og sider, siden følger */
+export async function pageNetworkRings(pageId: string): Promise<Ring[]> {
+  const { data } = await supabase.rpc('page_network_rings', { as_page: pageId });
+  return ((data ?? []) as any[]).map((r) => ({ id: r.id, kind: r.kind, name: r.name, handle: r.handle, avatar_path: r.avatar_path, unseen: r.unseen, mine: r.mine }));
+}
+
 /** Aktive moments fra en person (kun personlige) eller en side, ældste først */
 export async function activeMoments(id: string, kind: 'person' | 'side') {
   let q = supabase.from('moment_cards').select('*').gt('expires_at', new Date().toISOString()).order('created_at');

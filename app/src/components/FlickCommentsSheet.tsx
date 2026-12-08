@@ -1,11 +1,13 @@
 import { router, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, type TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, type TextInput, View } from 'react-native';
 import { useMe } from '@/lib/session';
+import { useActingAs } from '@/lib/actingAs';
 import { supabase } from '@/lib/supabase';
 import { ago } from '@/lib/time';
 import { color, TAP } from '@/theme/tokens';
 import { Avatar } from './Avatar';
+import { CommentActions } from './CommentActions';
 import { CommentComposer, CommentImage, type PickedImage } from './CommentComposer';
 import { MentionText } from './MentionText';
 import { hasLink, LINK_MESSAGE } from '@/lib/links';
@@ -37,15 +39,25 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   // Skjult, mens en profil ligger ovenpå; samme flick og tråd igen ved "tilbage"
   const focused = useIsFocused();
+  // Hold fingeren på en kommentar: Kopiér og (hvis man må) Slet
+  const [held, setHeld] = useState<CommentRow | null>(null);
+  const { pages } = useActingAs(me.id);
+  // Flickens ejer (person eller side): må slette alle kommentarer på den
+  const [owner, setOwner] = useState<{ author_id: string; page_id: string | null } | null>(null);
+  const mayDelete = (c: CommentRow) =>
+    c.author_id === me.id || owner?.author_id === me.id || (!!owner?.page_id && pages.some((p) => p.id === owner.page_id)) || (!!c.page_id && pages.some((p) => p.id === c.page_id));
+  // Stabil reference, så tråden ikke nulstilles, når skærmen bag tegnes igen (fx efter "tilbage")
+  const countRef = useRef(onCount);
+  countRef.current = onCount;
 
   const load = useCallback(async () => {
     if (!postId) return [];
     const { data } = await supabase.from('comment_cards').select('*').eq('post_id', postId);
     const rows = ((data ?? []) as CommentRow[]).map((c) => ({ ...c, likes: Number(c.likes), replies: Number(c.replies) }));
     setList(rows);
-    onCount?.(rows.length);
+    countRef.current?.(rows.length);
     return rows;
-  }, [postId, onCount]);
+  }, [postId]);
 
   useEffect(() => {
     setList([]);
@@ -54,8 +66,16 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
     setText('');
     setImage(null);
     setError('');
+    setOwner(null);
     load();
-  }, [load]);
+    if (postId)
+      supabase
+        .from('posts')
+        .select('author_id, page_id')
+        .eq('id', postId)
+        .maybeSingle()
+        .then(({ data }) => setOwner(data as { author_id: string; page_id: string | null } | null));
+  }, [load, postId]);
 
   const send = async () => {
     const t = text.trim();
@@ -99,12 +119,17 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
   };
 
   const renderComment = (c: CommentRow) => {
-    const own = c.author_id === me.id;
     const replies = list.filter((r) => r.parent_id === c.id).sort((a, b) => a.created_at.localeCompare(b.created_at));
     const open = expanded.includes(c.id);
     return (
       <View key={c.id}>
-        <View style={s.row}>
+        <Pressable
+          onLongPress={() => (mayDelete(c) || (Platform.OS === 'web' && !!c.text) ? setHeld(c) : undefined)}
+          delayLongPress={400}
+          unstable_pressDelay={150}
+          accessibilityHint={mayDelete(c) ? 'Hold fingeren nede for at slette' : undefined}
+          style={({ pressed }) => [s.row, pressed && s.pressed]}
+        >
           <Avatar name={c.author_name} path={c.author_avatar_path} />
           <View style={s.text}>
             <T
@@ -139,13 +164,6 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
                   </T>
                 </Pressable>
               )}
-              {own && (
-                <Pressable accessibilityRole="button" onPress={() => remove(c)} hitSlop={hit}>
-                  <T v="captionStrong" c={color.textSecondary}>
-                    Slet
-                  </T>
-                </Pressable>
-              )}
             </View>
           </View>
           <Pressable
@@ -162,7 +180,7 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
               </T>
             )}
           </Pressable>
-        </View>
+        </Pressable>
         {open && replies.length > 0 && <View style={s.replies}>{replies.map(renderComment)}</View>}
       </View>
     );
@@ -170,7 +188,8 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
 
   return (
     <Sheet
-      open={!!postId && focused}
+      open={!!postId}
+      hidden={!focused}
       onClose={onClose}
       title="Kommentarer"
       dim
@@ -213,6 +232,13 @@ export function FlickCommentsSheet({ postId, onClose, onCount }: Props) {
           ).map(renderComment)
         )}
       </View>
+      <CommentActions
+        open={!!held}
+        text={held?.text ?? ''}
+        canDelete={!!held && mayDelete(held)}
+        onDelete={() => (held ? remove(held) : undefined)}
+        onClose={() => setHeld(null)}
+      />
     </Sheet>
   );
 }
@@ -221,7 +247,8 @@ const s = StyleSheet.create({
   sort: { paddingHorizontal: 12 },
   comments: { gap: 18, paddingVertical: 16, paddingHorizontal: 20 },
   replies: { gap: 18, paddingTop: 18, paddingLeft: 56 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
+  pressed: { backgroundColor: color.bgSubtle },
   text: { flex: 1, minWidth: 0, gap: 4 },
   actions: { flexDirection: 'row', gap: 16 },
   like: { alignItems: 'center', gap: 2, minWidth: TAP, minHeight: TAP, marginTop: -2, marginRight: -12 },

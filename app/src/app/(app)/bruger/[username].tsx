@@ -14,6 +14,8 @@ import { activeMoments } from '@/lib/moments';
 import { trackVisit } from '@/lib/insights';
 import { follow, postsBy, profileView, unfollow, type ProfileView } from '@/lib/profiles';
 import { useMe } from '@/lib/session';
+import { useActingAs } from '@/lib/actingAs';
+import { pageFollows, setPageFollow } from '@/lib/pageFollow';
 import { supabase } from '@/lib/supabase';
 import type { PostCard } from '@/lib/types';
 import { color, radius } from '@/theme/tokens';
@@ -42,6 +44,14 @@ function UserProfile() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // Bruger du appen som en side, følger du som siden (siden er sin egen aktør)
+  const { acting } = useActingAs(me.id);
+  const asPage = acting.kind === 'side' ? acting : null;
+  const [pageFollowing, setPageFollowing] = useState(false);
+  const profileId = p?.id;
+  useEffect(() => {
+    if (asPage && profileId) pageFollows(asPage.id, { userId: profileId }).then(setPageFollowing);
+  }, [asPage?.id, profileId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -94,6 +104,14 @@ function UserProfile() {
 
   const toggleFollow = async () => {
     setBusy(true);
+    if (asPage) {
+      const on = !pageFollowing;
+      const { error } = await setPageFollow(asPage.id, { userId: p.id }, on);
+      if (!error) setPageFollowing(on);
+      else setToast(p.is_private ? 'En side kan kun følge offentlige profiler' : 'Det lykkedes ikke. Prøv igen.');
+      setBusy(false);
+      return;
+    }
     if (p.my_follow) await unfollow(me.id, p.id);
     else await follow(me.id, p.id);
     await load();
@@ -173,6 +191,19 @@ function UserProfile() {
             </View>
           ) : (
             <View style={s.actions}>
+              {asPage ? (
+                <Button
+                  variant={pageFollowing ? 'secondary' : 'primary'}
+                  block
+                  loading={busy}
+                  disabled={!pageFollowing && p.is_private}
+                  accessibilityState={{ selected: pageFollowing }}
+                  onPress={toggleFollow}
+                  style={{ flex: 1 }}
+                >
+                  {pageFollowing ? 'Følger' : p.is_private ? 'Privat profil' : `Følg som ${asPage.name}`}
+                </Button>
+              ) : (
               <Button
                 variant={p.my_follow ? 'secondary' : 'primary'}
                 block
@@ -183,6 +214,7 @@ function UserProfile() {
               >
                 {following ? 'Følger' : p.my_follow === 'pending' ? 'Anmodet' : p.is_private ? 'Anmod om at følge' : p.follows_me ? 'Følg tilbage' : 'Følg'}
               </Button>
+              )}
               <Button variant="secondary" block onPress={message} style={{ flex: 1 }}>
                 Besked
               </Button>

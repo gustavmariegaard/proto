@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useMe } from '@/lib/session';
+import { useActingAs } from '@/lib/actingAs';
+import { addInterest, listInterests, removeInterest, type Actor } from '@/lib/actorInterests';
 import { supabase } from '@/lib/supabase';
 import { allTopics } from '@/lib/topics';
 import { color } from '@/theme/tokens';
@@ -34,32 +36,33 @@ async function loadTrending(): Promise<Trend[]> {
  */
 export function TopicsEditor() {
   const me = useMe();
+  // Som side redigeres sidens egne interesser
+  const { acting } = useActingAs(me.id);
+  const actor: Actor = acting.kind === 'side' ? { kind: 'side', pageId: acting.id } : { kind: 'person', userId: me.id };
+  const actorKey = acting.kind === 'side' ? acting.id : me.id;
   const [mine, setMine] = useState<string[]>([]);
   const [trending, setTrending] = useState<Trend[]>([]);
   const [query, setQuery] = useState('');
 
   useEffect(() => {
-    supabase
-      .from('interests')
-      .select('topic')
-      .eq('user_id', me.id)
-      .order('topic')
-      .then(({ data }) => setMine((data ?? []).map((d) => d.topic)));
+    listInterests(actor).then((l) => setMine(l.map((d) => d.topic)));
     loadTrending().then(setTrending);
-  }, [me.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actorKey]);
 
   const has = (t: string) => mine.includes(t);
   const toggle = useCallback(
     async (t: string) => {
       if (mine.includes(t)) {
         setMine((l) => l.filter((x) => x !== t));
-        await supabase.from('interests').delete().eq('user_id', me.id).eq('topic', t);
+        await removeInterest(actor, t);
       } else {
         setMine((l) => [...l, t]);
-        await supabase.from('interests').upsert({ user_id: me.id, topic: t, active: true });
+        await addInterest(actor, t);
       }
     },
-    [mine, me.id],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mine, actorKey],
   );
 
   const q = query.trim().toLowerCase();

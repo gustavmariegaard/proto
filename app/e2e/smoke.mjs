@@ -94,6 +94,16 @@ await check('Rediger interesser fra debatten', async () => {
   await page.waitForTimeout(800);
   if (await page.getByText('Dine interesser').count()) throw new Error('arket lukkede ikke');
 });
+await check('Kategori fra et debatindlæg', async () => {
+  await go('/debat');
+  await see('Skal vi have flere cykelstier?');
+  await page.getByRole('link', { name: 'Se opslag i kategorien Klima' }).first().click();
+  await see('Opslag i kategorien Klima');
+  await page.getByRole('button', { name: 'Tilbage' }).first().click();
+  await page.waitForTimeout(1000);
+  if (!page.url().includes('/debat')) throw new Error(`tilbage gik til ${page.url()}`);
+  await see('Skal vi have flere cykelstier?');
+});
 await check('Debat: Følger', async () => {
   await go('/debat');
   // Kun knapperne i debattens eget skift (startsiden har også en "Interesser")

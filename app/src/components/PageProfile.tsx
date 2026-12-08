@@ -10,6 +10,7 @@ import { T } from './T';
 import { postsWhere, setFollowPage, type PageCard } from '@/lib/community';
 import { markSeen } from '@/lib/moreActivity';
 import { canPost, roleLabel, useActingAs } from '@/lib/actingAs';
+import { pageFollowingCount, pageFollows, setPageFollow } from '@/lib/pageFollow';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import type { PostCard as Post } from '@/lib/types';
@@ -37,7 +38,10 @@ type Props = {
  */
 export function PageProfile({ page, acting = false, onChanged }: Props) {
   const me = useMe();
-  const { pages, switchTo } = useActingAs(me.id);
+  const { pages, switchTo, acting: actingAs } = useActingAs(me.id);
+  // Bruger du appen som en (anden) side, følger du som siden
+  const asPage = actingAs.kind === 'side' && actingAs.id !== page.id ? actingAs : null;
+  const [followingCount, setFollowingCount] = useState(0);
   const [posts, setPosts] = useState<Post[]>([]);
   const [followers, setFollowers] = useState(page.followers);
   const [following, setFollowing] = useState(page.i_follow);
@@ -46,22 +50,26 @@ export function PageProfile({ page, acting = false, onChanged }: Props) {
 
   const load = useCallback(async () => {
     markSeen(page.id);
-    const [list, ms] = await Promise.all([postsWhere('page_id', page.id), activeMoments(page.id, 'side')]);
+    const [list, ms, fc] = await Promise.all([postsWhere('page_id', page.id), activeMoments(page.id, 'side'), pageFollowingCount(page.id)]);
     setPosts(list);
+    setFollowingCount(fc);
     setMoments({ any: ms.length > 0, seen: ms.every((m) => m.seen) });
   }, [page.id]);
   useFocusEffect(
     useCallback(() => {
       load();
       setFollowers(page.followers);
-      setFollowing(page.i_follow);
-    }, [load, page.followers, page.i_follow]),
+      if (asPage) pageFollows(asPage.id, { pageId: page.id }).then(setFollowing);
+      else setFollowing(page.i_follow);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [load, page.followers, page.i_follow, asPage?.id]),
   );
 
   const toggle = async () => {
     setFollowing(!following);
     setFollowers((n) => n + (following ? -1 : 1));
-    await setFollowPage(page.id, me.id, !following);
+    if (asPage) await setPageFollow(asPage.id, { pageId: page.id }, !following);
+    else await setFollowPage(page.id, me.id, !following);
     onChanged?.();
   };
   // Beskeder til en side går til den, der har oprettet den
@@ -115,6 +123,8 @@ export function PageProfile({ page, acting = false, onChanged }: Props) {
         stats={[
           { n: postCount, label: 'Opslag' },
           { n: followers, label: followers === 1 ? 'Følger' : 'Følgere' },
+          // Hvem siden selv følger (profiler og sider)
+          { n: followingCount, label: 'Følger' },
         ]}
         corner={
           // Som siden: tandhjulet er appens indstillinger (som på din personlige profil)
@@ -164,7 +174,7 @@ export function PageProfile({ page, acting = false, onChanged }: Props) {
           ) : (
             <>
               <Button variant={following ? 'secondary' : 'primary'} block style={{ flex: 1 }} accessibilityState={{ selected: following }} onPress={toggle}>
-                {following ? 'Følger' : 'Følg'}
+                {following ? 'Følger' : asPage ? `Følg som ${asPage.name}` : 'Følg'}
               </Button>
               <Button variant="secondary" block style={{ flex: 1 }} onPress={message}>
                 Besked

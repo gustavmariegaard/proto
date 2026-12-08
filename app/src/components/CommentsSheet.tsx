@@ -1,12 +1,13 @@
 import { router, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, type TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, type TextInput, View } from 'react-native';
 import { useMe } from '@/lib/session';
 import { useActingAs } from '@/lib/actingAs';
 import { supabase } from '@/lib/supabase';
 import { ago } from '@/lib/time';
 import { color, TAP } from '@/theme/tokens';
 import { Avatar } from './Avatar';
+import { CommentActions } from './CommentActions';
 import { CommentComposer, CommentImage, type PickedImage } from './CommentComposer';
 import { MentionText } from './MentionText';
 import { hasLink, LINK_MESSAGE } from '@/lib/links';
@@ -54,7 +55,7 @@ type Props = {
 export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose, onCount }: Props) {
   const me = useMe();
   // Som side: kommentarer skrives som siden
-  const { acting } = useActingAs(me.id);
+  const { acting, pages } = useActingAs(me.id);
   const asPage = acting.kind === 'side' ? acting : null;
   const [list, setList] = useState<CommentRow[]>([]);
   const [order, setOrder] = useState<CommentOrder>('relevante');
@@ -66,6 +67,11 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   // Arket skjules, mens en anden skærm (fx en profil) ligger ovenpå, og kommer igen med samme tråd ved "tilbage"
   const focused = useIsFocused();
+  // Hold fingeren på en kommentar: Kopiér og (hvis man må) Slet
+  const [held, setHeld] = useState<CommentRow | null>(null);
+  // Man må slette sine egne kommentarer og alle kommentarer på sine egne opslag (også sidens opslag)
+  const mayDelete = (c: CommentRow) =>
+    c.author_id === me.id || postAuthorId === me.id || (!!postPageId && pages.some((p) => p.id === postPageId)) || (!!c.page_id && pages.some((p) => p.id === c.page_id));
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('comment_cards').select('*').eq('post_id', postId);
@@ -130,7 +136,8 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
 
   return (
     <Sheet
-      open={open && focused}
+      open={open}
+      hidden={!focused}
       onClose={onClose}
       title="Kommentarer"
       initialSize="half"
@@ -165,14 +172,20 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
           </T>
         )}
         {sorted.map((c) => {
-          const own = c.author_id === me.id;
           // Skrevet som en side: sidens navn og billede, og et tryk åbner siden
           const asSide = !!c.page_id;
           const who = asSide ? (c.page_name ?? c.author_name) : c.author_name;
           const handle = asSide ? (c.page_handle ?? c.author_username) : c.author_username;
           const open = () => router.push(asSide ? `/sider/${c.page_handle}` : `/bruger/${c.author_username}`);
           return (
-            <View key={c.id} style={[s.comment, c.parent_id && s.reply]}>
+            <Pressable
+              key={c.id}
+              onLongPress={() => (mayDelete(c) || (Platform.OS === 'web' && !!c.text) ? setHeld(c) : undefined)}
+              delayLongPress={400}
+              unstable_pressDelay={150}
+              accessibilityHint={mayDelete(c) ? 'Hold fingeren nede for at slette' : undefined}
+              style={({ pressed }) => [s.comment, c.parent_id && s.reply, pressed && s.pressed]}
+            >
               <Avatar name={who} path={asSide ? c.page_avatar_path : c.author_avatar_path} />
               <View style={s.text}>
                 <View style={s.name}>
@@ -198,13 +211,6 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
                       Svar
                     </T>
                   </Pressable>
-                  {own && (
-                    <Pressable accessibilityRole="button" onPress={() => remove(c)} hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}>
-                      <T v="captionStrong" c={color.textSecondary}>
-                        Slet
-                      </T>
-                    </Pressable>
-                  )}
                 </View>
               </View>
               <Pressable
@@ -221,10 +227,17 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
                   </T>
                 )}
               </Pressable>
-            </View>
+            </Pressable>
           );
         })}
       </View>
+      <CommentActions
+        open={!!held}
+        text={held?.text ?? ''}
+        canDelete={!!held && mayDelete(held)}
+        onDelete={() => (held ? remove(held) : undefined)}
+        onClose={() => setHeld(null)}
+      />
     </Sheet>
   );
 }
@@ -232,7 +245,8 @@ export function CommentsSheet({ postId, postAuthorId, postPageId, open, onClose,
 const s = StyleSheet.create({
   sort: { paddingHorizontal: 12 },
   comments: { gap: 18, paddingVertical: 16, paddingHorizontal: 20 },
-  comment: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  comment: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
+  pressed: { backgroundColor: color.bgSubtle },
   reply: { paddingLeft: 44 },
   text: { flex: 1, minWidth: 0, gap: 4 },
   name: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -193,8 +193,8 @@ Deno.serve(async (req) => {
       url = n.type === 'page_invite' ? '/notifikationer' : pg?.handle ? `/sider/${pg.handle}` : '/notifikationer';
       tag = `n-${n.type}-${n.page_id}`;
     }
-    else if ((n.type === 'like' || n.type === 'comment') && n.page_id) {
-      // Liket eller kommenteret som en side: siden står som afsender
+    else if ((n.type === 'like' || n.type === 'comment' || n.type === 'follow') && n.page_id) {
+      // Liket, kommenteret eller fulgt som en side: siden står som afsender
       const { data: pg } = await supabase.from('pages').select('name').eq('id', n.page_id).maybeSingle();
       body = `${pg?.name ?? actor?.name ?? 'En side'} ${texts[n.type]}`;
     }

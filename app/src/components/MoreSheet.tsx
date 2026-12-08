@@ -10,12 +10,12 @@ import { Icon, type IconName } from './Icon';
 import { T } from './T';
 
 /** Genveje i Mere-arket, to pr. række, i samme rækkefølge som i prototypen */
-/** persons: kun for personer (skjules, når man bruger appen som side) */
+/** persons: kun for personer. Som side vises kun Begivenheder og Gemt. */
 const tiles: { label: string; icon: IconName; to: string; persons?: boolean }[] = [
   { label: 'Begivenheder', icon: 'calendar', to: '/begivenheder' },
   { label: 'Torvet', icon: 'shop', to: '/torvet', persons: true },
   { label: 'Grupper', icon: 'circles', to: '/grupper', persons: true },
-  { label: 'Sider', icon: 'flag', to: '/sider' },
+  { label: 'Sider', icon: 'flag', to: '/sider', persons: true },
   { label: 'Gemt', icon: 'bookmark', to: '/gemt' },
   { label: 'Udvid cirkel', icon: 'user-plus', to: '/find-folk', persons: true },
 ];

@@ -8,6 +8,8 @@ import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
 import { TopBar } from '@/components/TopBar';
 import { TopicsSheet } from '@/components/TopicsSheet';
+import { useActingAs } from '@/lib/actingAs';
+import { activateAllInterests, listInterests, type Actor } from '@/lib/actorInterests';
 import { muteInDebate, normalize } from '@/lib/posts';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -38,15 +40,24 @@ function PersonDebate() {
   // Interesser: debatten om dine emner. Følger: det, dit netværk skriver, kommenterer og stemmer på (som Flicks).
   const [mode, setMode] = useState<'interesser' | 'foelger'>('interesser');
 
+  // Som side: sidens egne interesser og sidens netværk (siden er sin egen aktør)
+  const { acting } = useActingAs(me.id);
+  const pageId = acting.kind === 'side' ? acting.id : null;
+  const actor: Actor = pageId ? { kind: 'side', pageId } : { kind: 'person', userId: me.id };
+
   const load = useCallback(async () => {
-    const [{ data: i }, { data: p }] = await Promise.all([
-      supabase.from('interests').select('topic, active').eq('user_id', me.id).order('topic'),
-      supabase.rpc(mode === 'foelger' ? 'feed_debate_network' : 'feed_debate', { before: new Date().toISOString(), max_rows: 50 }),
+    const before = new Date().toISOString();
+    const [i, { data: p }] = await Promise.all([
+      listInterests(actor),
+      pageId
+        ? supabase.rpc('feed_page_kind', { as_page: pageId, post_kind: 'debat', mode, before, max_rows: 50 })
+        : supabase.rpc(mode === 'foelger' ? 'feed_debate_network' : 'feed_debate', { before, max_rows: 50 }),
     ]);
-    setInterests((i ?? []) as Interest[]);
+    setInterests(i as Interest[]);
     setPosts(((p ?? []) as Post[]).map(normalize));
     setTick((t) => t + 1);
-  }, [me.id, mode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me.id, mode, pageId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -56,7 +67,7 @@ function PersonDebate() {
 
   const showAll = async () => {
     setInterests((l) => l.map((x) => ({ ...x, active: true })));
-    await supabase.from('interests').update({ active: true }).eq('user_id', me.id);
+    await activateAllInterests(actor);
     load();
   };
 
@@ -139,7 +150,13 @@ function PersonDebate() {
             <ActivityIndicator color={color.textPrimary} style={{ marginTop: 24 }} />
           ) : (
             <T v="bodyS" c={color.textSecondary}>
-              {mode === 'foelger' ? 'Dem, du følger, har ikke deltaget i debatten endnu.' : 'Ingen opslag om dine interesser lige nu. Prøv at følge flere.'}
+              {mode === 'foelger'
+                ? pageId
+                  ? 'Dem, siden følger, har ikke deltaget i debatten endnu.'
+                  : 'Dem, du følger, har ikke deltaget i debatten endnu.'
+                : pageId
+                  ? 'Ingen opslag om sidens interesser lige nu. Tilføj flere interesser til siden.'
+                  : 'Ingen opslag om dine interesser lige nu. Prøv at følge flere.'}
             </T>
           )
         }

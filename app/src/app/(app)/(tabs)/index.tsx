@@ -7,7 +7,7 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { T } from '@/components/T';
 import { TopBar } from '@/components/TopBar';
 import { useActingAs } from '@/lib/actingAs';
-import { activeMoments, pageRings, personRings, type Ring } from '@/lib/moments';
+import { pageNetworkRings, pageRings, personRings, type Ring } from '@/lib/moments';
 import { normalize } from '@/lib/posts';
 import { readCache, readCacheSync, writeCache } from '@/lib/cache';
 import { useMe } from '@/lib/session';
@@ -29,15 +29,19 @@ export default function Home() {
   const me = useMe();
   const params = useLocalSearchParams<{ feed?: string }>();
   const [feed, setFeed] = useState<Feed>(params.feed === 'interesser' ? 'interesser' : 'venner');
+  // Som side er siden en selvstændig aktør: dens eget feed (profiler og sider, siden følger), aldrig personens
+  const { acting } = useActingAs(me.id);
+  const asPage = acting.kind === 'side' ? acting : null;
   // Sidst viste feed vises med det samme ved åbning og opdateres i baggrunden
-  const cacheKey = (f: Feed) => `home.${me.id}.${f}`;
+  const cacheKey = (f: Feed) => (asPage ? `home.page.${asPage.id}.${f}` : `home.${me.id}.${f}`);
   const initial = readCacheSync<{ posts: Post[]; rings: Ring[] }>(cacheKey(feed));
   const [posts, setPosts] = useState<Post[] | null>(initial?.posts ?? null);
   const [rings, setRings] = useState<Ring[]>(initial?.rings ?? []);
   const [refreshing, setRefreshing] = useState(false);
   const [more, setMore] = useState(true);
   const loadingMore = useRef(false);
-  const rpc = feed === 'interesser' ? 'feed_interests' : 'feed_home';
+  const rpc = asPage ? (feed === 'interesser' ? 'feed_page_pages' : 'feed_page_home') : feed === 'interesser' ? 'feed_interests' : 'feed_home';
+  const rpcArgs = (before: string) => (asPage ? { as_page: asPage.id, before, max_rows: PAGE } : { before, max_rows: PAGE });
 
   // Vælgeren glider væk, når man ruller ned, og kommer igen, når man ruller op
   const hide = useRef(new Animated.Value(0)).current;
@@ -56,16 +60,16 @@ export default function Home() {
 
   const load = useCallback(async () => {
     const [{ data }, r] = await Promise.all([
-      supabase.rpc(rpc, { before: new Date().toISOString(), max_rows: PAGE }),
-      // Interesser er kun opslag fra sider (sider deler ikke moments)
-      feed === 'interesser' ? pageRings() : personRings(),
+      supabase.rpc(rpc, rpcArgs(new Date().toISOString())),
+      asPage ? pageNetworkRings(asPage.id) : feed === 'interesser' ? pageRings() : personRings(),
     ]);
     const list = ((data ?? []) as Post[]).map(normalize);
     setPosts(list);
     setRings(r);
     setMore(list.length === PAGE);
     writeCache(cacheKey(feed), { posts: list, rings: r });
-  }, [rpc, feed, me.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rpc, feed, me.id, asPage?.id]);
 
   // Telefon: gemt feed læses asynkront (web har det allerede fra første billede)
   useEffect(() => {
@@ -83,6 +87,18 @@ export default function Home() {
     }, [load]),
   );
 
+  // Skift mellem dig og en side: vis straks det gemte feed for den, du nu er
+  const actingKey = asPage?.id ?? 'person';
+  const firstActing = useRef(actingKey);
+  useEffect(() => {
+    if (firstActing.current === actingKey) return;
+    firstActing.current = actingKey;
+    const c = readCacheSync<{ posts: Post[]; rings: Ring[] }>(cacheKey(feed));
+    setPosts(c?.posts ?? null);
+    setRings(c?.rings ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actingKey]);
+
   const switchFeed = (f: Feed) => {
     if (f === feed) return;
     const c = readCacheSync<{ posts: Post[]; rings: Ring[] }>(cacheKey(f));
@@ -92,20 +108,10 @@ export default function Home() {
     router.setParams({ feed: f === 'interesser' ? 'interesser' : undefined });
   };
 
-  // Som side: sidens eget moment står først i rækken ("Siden" i stedet for "Dig")
-  const { acting } = useActingAs(me.id);
-  const asPage = acting.kind === 'side' ? acting : null;
-  const [pageMoment, setPageMoment] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (asPage) activeMoments(asPage.id, 'side').then((m) => setPageMoment(m.length > 0));
-    }, [asPage?.id]),
-  );
-
   const loadMore = async () => {
     if (!posts?.length || !more || loadingMore.current) return;
     loadingMore.current = true;
-    const { data } = await supabase.rpc(rpc, { before: posts[posts.length - 1].created_at, max_rows: PAGE });
+    const { data } = await supabase.rpc(rpc, rpcArgs(posts[posts.length - 1].created_at));
     const list = ((data ?? []) as Post[]).map(normalize);
     setPosts((p) => [...(p ?? []), ...list.filter((x) => !p?.some((y) => y.id === x.id))]);
     setMore(list.length === PAGE);
@@ -119,7 +125,7 @@ export default function Home() {
   };
 
   // Nye moments først, sete bagefter
-  const isMine = (r: Ring) => (asPage ? r.kind === 'side' && r.id === asPage.id : !!r.mine);
+  const isMine = (r: Ring) => !!r.mine;
   const myRing = rings.find(isMine);
   const others = rings.filter((r) => !isMine(r)).sort((a, b) => Number(!a.unseen) - Number(!b.unseen));
   const queue = (myRing ? [myRing, ...others] : others).map((r) => `${r.kind}:${r.id}`).join(',');
@@ -130,7 +136,7 @@ export default function Home() {
       {feed === 'interesser' && (
         <View style={s.pages}>
           <T v="caption" c={color.textSecondary}>
-            {asPage ? `Nyt fra ${asPage.name} og de sider, du følger` : 'Nyt fra de sider, du følger'}
+            {asPage ? `Nyt fra ${asPage.name} og de sider, siden følger` : 'Nyt fra de sider, du følger'}
           </T>
         </View>
       )}
@@ -143,17 +149,14 @@ export default function Home() {
         accessibilityLabel="Moments"
       >
         {asPage ? (
+          // Sidens eget moment: "Dig", som på en personlig profil
           <MomentBubble
-            name="Siden"
+            name="Dig"
             fullName={asPage.name}
-            state={pageMoment ? 'new' : 'add'}
+            state={myRing ? 'new' : 'add'}
             plus
             path={asPage.avatar_path}
-            onPress={() =>
-              pageMoment
-                ? router.push({ pathname: '/moment/[id]', params: { id: asPage.id, type: 'side' } })
-                : router.push({ pathname: '/ny-moment', params: { side: asPage.id } })
-            }
+            onPress={() => (myRing ? open(myRing) : router.push({ pathname: '/ny-moment', params: { side: asPage.id } }))}
             onPlus={() => router.push({ pathname: '/ny-moment', params: { side: asPage.id } })}
           />
         ) : feed === 'venner' && (
@@ -205,7 +208,13 @@ export default function Home() {
               <ActivityIndicator style={{ marginTop: 40 }} color={color.textPrimary} />
             ) : (
               <T v="bodyS" c={color.textSecondary} style={s.empty}>
-                {feed === 'interesser' ? 'Ingen opslag fra dine sider endnu.' : 'Ingen opslag endnu.'}
+                {asPage
+                  ? feed === 'interesser'
+                    ? 'Følg andre sider som siden for at se deres opslag her.'
+                    : 'Følg profiler som siden for at se deres opslag her.'
+                  : feed === 'interesser'
+                    ? 'Ingen opslag fra dine sider endnu.'
+                    : 'Ingen opslag endnu.'}
               </T>
             )
           }

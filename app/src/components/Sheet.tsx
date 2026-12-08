@@ -63,6 +63,11 @@ type Props = {
   halfMax?: number;
   /** false = børnene ruller selv (fx en FlatList) */
   scroll?: boolean;
+  /**
+   * Skjul arket midlertidigt (fx mens en profil ligger ovenpå), uden at lukke det:
+   * når det vises igen, står det med det samme i samme højde og rulleposition, uden at glide op igen.
+   */
+  hidden?: boolean;
   children: ReactNode;
 };
 
@@ -82,6 +87,7 @@ export function Sheet({
   halfHeight = 480,
   halfMax = 0.62,
   scroll = true,
+  hidden = false,
   children,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -127,7 +133,20 @@ export function Sheet({
     }),
   ).current;
 
-  const vv = useVisualViewport(open);
+  // Rulleposition huskes, så arket står samme sted, når det vises igen efter at have været skjult
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(0);
+  const restore = useRef(false);
+  useEffect(() => {
+    if (open && hidden) restore.current = true;
+  }, [open, hidden]);
+  const restoreScroll = () => {
+    if (!restore.current || !scrollY.current) return;
+    restore.current = false;
+    scrollRef.current?.scrollTo({ y: scrollY.current, animated: false });
+  };
+
+  const vv = useVisualViewport(open && !hidden);
   // Tastaturet er åbent (web): arket fylder det synlige område over tastaturet, så man kan se, hvad man skriver
   const typing = !!vv && vv.keyboard > 80;
   const visibleH = vv ? vv.height : H;
@@ -137,7 +156,7 @@ export function Sheet({
   const translateY = Animated.add(drag, slide.interpolate({ inputRange: [0, 1], outputRange: [0, H] }));
 
   return (
-    <Modal visible={open} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={open && !hidden} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <View style={[s.layer, vv && { position: 'absolute', left: 0, right: 0, top: vv.top, height: vv.height }]}>
         <Pressable style={[StyleSheet.absoluteFill, edgeTint, dim && dimStyle(dimOpacity)]} onPress={onClose} accessibilityLabel="Luk" />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={Platform.OS === 'ios'} style={s.avoid} pointerEvents="box-none">
@@ -160,6 +179,12 @@ export function Sheet({
           )}
           {scroll ? (
             <ScrollView
+              ref={scrollRef}
+              onScroll={(e) => {
+                scrollY.current = e.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={32}
+              onContentSizeChange={restoreScroll}
               style={shown === 'auto' ? s.bodyAuto : s.body}
               contentContainerStyle={!footer && shown === 'auto' ? { paddingBottom: typing ? 12 : insets.bottom } : undefined}
               keyboardShouldPersistTaps="handled"

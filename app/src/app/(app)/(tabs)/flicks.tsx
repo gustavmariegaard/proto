@@ -10,6 +10,8 @@ import { T } from '@/components/T';
 import { TopicsSheet } from '@/components/TopicsSheet';
 import { getPost, normalize } from '@/lib/posts';
 import { useMe } from '@/lib/session';
+import { useActingAs } from '@/lib/actingAs';
+import { listInterests } from '@/lib/actorInterests';
 import { supabase } from '@/lib/supabase';
 import type { PostCard } from '@/lib/types';
 import { useBlackChrome } from '@/lib/useDarkChrome';
@@ -31,6 +33,9 @@ export default function Flicks() {
 function FlicksFeed() {
   useBlackChrome();
   const me = useMe();
+  const { acting } = useActingAs(me.id);
+  const flickPageId = acting.kind === 'side' ? acting.id : null;
+  const flickUserId = me.id;
   const insets = useSafeAreaInsets();
   const { vis } = useLocalSearchParams<{ vis?: string }>();
   const [mode, setMode] = useState<Mode>('interesser');
@@ -50,20 +55,26 @@ function FlicksFeed() {
   const bottomInset = tabbarBar(insets.bottom) + 16 + under;
   const topInset = insets.top + layout.topGap;
 
+  // Som side: sidens egne interesser og sidens netværk
+  const flickRpc = (m: Mode, before: string) =>
+    flickPageId
+      ? supabase.rpc('feed_page_kind', { as_page: flickPageId, post_kind: 'flick', mode: m, before, max_rows: PAGE })
+      : supabase.rpc('feed_flicks', { mode: m, before, max_rows: PAGE });
   const load = useCallback(async (m: Mode) => {
-    const [{ data }, { data: ints }] = await Promise.all([
-      supabase.rpc('feed_flicks', { mode: m, before: new Date().toISOString(), max_rows: PAGE }),
-      supabase.from('interests').select('topic').eq('active', true),
+    const [{ data }, ints] = await Promise.all([
+      flickRpc(m, new Date().toISOString()),
+      listInterests(flickPageId ? { kind: 'side', pageId: flickPageId } : { kind: 'person', userId: flickUserId }).then((l) => l.filter((i) => i.active)),
     ]);
     let list = ((data ?? []) as PostCard[]).map(normalize);
     if (vis) {
       const first = list.find((f) => f.id === vis) ?? (await getPost(vis));
       if (first && first.kind === 'flick') list = [normalize(first), ...list.filter((f) => f.id !== vis)];
     }
-    setTopics(((ints ?? []) as { topic: string }[]).map((i) => i.topic));
+    setTopics(ints.map((i) => i.topic));
     setItems(list);
     setMore((data ?? []).length === PAGE);
-  }, [vis]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vis, flickPageId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -83,7 +94,7 @@ function FlicksFeed() {
   const loadMore = async () => {
     if (!items?.length || !more || loadingMore.current) return;
     loadingMore.current = true;
-    const { data } = await supabase.rpc('feed_flicks', { mode, before: items[items.length - 1].created_at, max_rows: PAGE });
+    const { data } = await flickRpc(mode, items[items.length - 1].created_at);
     const list = ((data ?? []) as PostCard[]).map(normalize);
     setItems((l) => [...(l ?? []), ...list.filter((x) => !l?.some((y) => y.id === x.id))]);
     setMore(list.length === PAGE);

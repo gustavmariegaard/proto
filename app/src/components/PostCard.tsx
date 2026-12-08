@@ -183,7 +183,7 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
                 {(post.page_id || post.author_public_kind) && <PublicBadge kind={post.page_id ? 'side' : post.author_public_kind!} />}
               </View>
               <T v="caption" c={color.textSecondary} numberOfLines={1}>
-                @{post.page_handle ?? post.author_username} · {debate && post.tags[0] ? post.tags[0] : ago(post.created_at)}
+                @{post.page_handle ?? post.author_username} · {ago(post.created_at)}
               </T>
             </View>
           </Pressable>
@@ -218,11 +218,19 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
       {post.tags.length > 0 && (
         <View style={s.tags} accessibilityLabel="Kategorier">
           {post.tags.map((t) => (
-            <View key={t} style={s.tag}>
+            // Tryk på en kategori: alle opslag i kategorien (tilbage-pilen fører hertil igen)
+            <Pressable
+              key={t}
+              accessibilityRole="link"
+              accessibilityLabel={`Se opslag i kategorien ${t}`}
+              hitSlop={4}
+              onPress={() => router.push({ pathname: '/kategori/[navn]', params: { navn: t } })}
+              style={({ pressed }) => [s.tag, pressed && s.tagPressed]}
+            >
               <T v="captionStrong" c={color.textSecondary}>
                 {t}
               </T>
-            </View>
+            </Pressable>
           ))}
         </View>
       )}
@@ -317,5 +325,6 @@ const s = StyleSheet.create({
   video: { width: '100%', aspectRatio: 9 / 16, maxHeight: 520, borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#000' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tag: { paddingVertical: 2, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: color.bgSubtle },
+  tagPressed: { backgroundColor: color.gray200 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });
