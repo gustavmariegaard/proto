@@ -137,7 +137,7 @@ function Camera() {
  */
 function ShareMoment({ postId }: { postId: string }) {
   const insets = useSafeAreaInsets();
-  useBlackChrome();
+  // Sort top og bund sættes af MomentEditor (to lag ville gendanne "sort" i stedet for appens farve)
   const [post, setPost] = useState<PostCard | null | undefined>(undefined);
   const { busy, error, share } = useShare();
   useEffect(() => {

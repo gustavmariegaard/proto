@@ -218,6 +218,21 @@ await check('Skift tilbage til personlig profil', async () => {
   await see('Sælg noget');
 });
 
+await check('Udseende: mørk og tilbage til lys', async () => {
+  await go('/indstillinger/udseende');
+  await page.getByRole('radio', { name: 'Mørk' }).click();
+  // Appen genindlæses med de mørke farver
+  await page.waitForTimeout(4000);
+  await see('Udseende');
+  const dark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  if (dark !== 'rgb(0, 0, 0)') throw new Error(`baggrunden er ikke sort (${dark})`);
+  await page.getByRole('radio', { name: 'Lys' }).click();
+  await page.waitForTimeout(4000);
+  await see('Udseende');
+  const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  if (light === 'rgb(0, 0, 0)') throw new Error('baggrunden blev ikke lys igen');
+});
+
 await browser.close();
 if (failures.length) {
   console.log(`\n${failures.length} af ${step} trin fejlede:\n- ${failures.join('\n- ')}`);

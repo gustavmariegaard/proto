@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import { color, radius, shadow } from '@/theme/tokens';
+import { color, radius, shadow, darkMode } from '@/theme/tokens';
 import { Glass } from './Glass';
 import { T } from './T';
 
@@ -51,7 +51,8 @@ const s = StyleSheet.create({
   /* Fylder højden præcist (glassets kant + 3 px luft hele vejen rundt), så den valgte står centreret */
   itemGlass: { height: '100%', borderRadius: radius.pill },
   item: { flex: 1, minWidth: 0, height: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  on: { backgroundColor: color.bgSurface },
+  // Mørk tilstand: den valgte er lysere end sporet (ellers ser den ud som et hul)
+  on: { backgroundColor: darkMode ? '#2e2e2e' : color.bgSurface },
   /* På glas: lille skygge, så den valgte ligger oven på (tydelig, også før man ruller) */
   onGlass: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
 });

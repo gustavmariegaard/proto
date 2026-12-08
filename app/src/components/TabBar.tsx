@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { color, shadow, tabbarBottom } from '@/theme/tokens';
+import { color, shadow, tabbarBottom, darkMode } from '@/theme/tokens';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 
@@ -56,7 +56,7 @@ export function TabBar({ current, onPress }: { current?: string; onPress: (name:
       pointerEvents={hidden ? 'none' : 'box-none'}
     >
       <Animated.View style={{ height: pillH, borderRadius: 26 }}>
-      <Glass tint={dark ? 'dark' : 'light'} style={[s.pill, dark && s.pillDark]}>
+      <Glass tint={dark || darkMode ? 'dark' : 'light'} style={[s.pill, dark && s.pillDark]}>
       <View style={s.row} accessibilityRole="tablist" accessibilityLabel="Hovedmenu">
         {tabItems.map((it) => {
           const on = current === it.name;

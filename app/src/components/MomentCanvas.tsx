@@ -5,7 +5,7 @@ import { PanResponder, Pressable, StyleSheet, View, type GestureResponderEvent }
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { imageSource } from '@/lib/media';
 import type { PostCard } from '@/lib/types';
-import { color, font } from '@/theme/tokens';
+import { color, font, palette } from '@/theme/tokens';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { T } from './T';
@@ -238,8 +238,9 @@ function PostLook({ post, style, k, playing }: { post: PostCard; style: CardStyl
   const video = post.media_type === 'video' && !!media;
   const w = 300 * k;
   const dark = style === 'moerk';
-  const fg = dark ? color.white : color.textPrimary;
-  const sub = dark ? 'rgba(255,255,255,0.7)' : color.textSecondary;
+  // Faste farver: et moment ser ens ud, uanset om den, der ser det, bruger lys eller mørk tilstand
+  const fg = dark ? color.white : palette.ink900;
+  const sub = dark ? 'rgba(255,255,255,0.7)' : palette.ink600;
   const mediaEl = (h: number, r: number) =>
     media ? (
       <View style={{ width: '100%', height: h, borderRadius: r, overflow: 'hidden', backgroundColor: color.ink900 }}>
@@ -276,7 +277,7 @@ function PostLook({ post, style, k, playing }: { post: PostCard; style: CardStyl
         {media ? (
           <View style={{ width: 64 * k }}>{mediaEl(64 * k, 14 * k)}</View>
         ) : (
-          <View style={[s.center, { width: 64 * k, height: 64 * k, borderRadius: 14 * k, backgroundColor: color.noteBg }]}>
+          <View style={[s.center, { width: 64 * k, height: 64 * k, borderRadius: 14 * k, backgroundColor: palette.green100 }]}>
             <Icon name="note" size={24 * k} color={color.green700} />
           </View>
         )}
@@ -284,7 +285,7 @@ function PostLook({ post, style, k, playing }: { post: PostCard; style: CardStyl
           <T style={{ fontFamily: font.bodyBold, fontSize: 14 * k, color: color.ink900 }} numberOfLines={1}>
             {post.author_name}
           </T>
-          <T style={{ fontFamily: font.body, fontSize: 13 * k, lineHeight: 18 * k, color: color.textSecondary }} numberOfLines={2}>
+          <T style={{ fontFamily: font.body, fontSize: 13 * k, lineHeight: 18 * k, color: palette.ink600 }} numberOfLines={2}>
             {post.text || `@${post.author_username}`}
           </T>
         </View>
