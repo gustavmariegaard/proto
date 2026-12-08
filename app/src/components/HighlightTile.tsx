@@ -26,6 +26,6 @@ export function HighlightMedia({ m, dim }: { m: MomentCard; dim?: boolean }) {
 export const coverOf = (list: MomentCard[]) => (list.find((m) => m.media_path && m.media_type === 'image') ?? list[0])?.id;
 
 const s = StyleSheet.create({
-  fallback: { alignItems: 'center', justifyContent: 'center', padding: 10, backgroundColor: color.green200 },
+  fallback: { alignItems: 'center', justifyContent: 'center', padding: 10, backgroundColor: color.noteBg },
   video: { backgroundColor: color.ink900 },
 });

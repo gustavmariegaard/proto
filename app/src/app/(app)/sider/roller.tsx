@@ -465,7 +465,7 @@ function MemberSheet({
 
 const s = StyleSheet.create({
   withdraw: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 4 },
-  toast: { alignSelf: 'stretch', paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: color.ink900 },
+  toast: { alignSelf: 'stretch', paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: color.actionPrimary },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch' },
   note: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch', padding: 12, borderRadius: radius.lg, backgroundColor: color.bgSurface, borderWidth: 1, borderColor: color.borderDefault },
   list: { alignSelf: 'stretch', borderWidth: 1, borderColor: color.borderDefault, borderRadius: radius.xl, backgroundColor: color.bgSurface, overflow: 'hidden' },

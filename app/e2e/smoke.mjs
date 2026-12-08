@@ -192,7 +192,7 @@ await check('Profil som side', async () => {
 });
 await check('Sidens følgere og følger', async () => {
   // Tallene på sideprofilen åbner listerne
-  await page.getByRole('link', { name: /Følger$/ }).filter({ visible: true }).first().click();
+  await page.getByRole('link', { name: /Følger\. Se listen$/ }).filter({ visible: true }).first().click();
   await page.getByRole('tablist', { name: 'Vis' }).waitFor({ timeout: 10000 });
   await see('Testsiden følger ingen endnu');
   await page.getByRole('tablist', { name: 'Vis' }).getByRole('tab', { name: 'Følgere' }).click();

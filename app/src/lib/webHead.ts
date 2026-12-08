@@ -1,3 +1,4 @@
+import { color, darkMode } from '@/theme/tokens';
 import { Platform } from 'react-native';
 
 /*
@@ -25,11 +26,13 @@ export function setupWebHead() {
   set('meta[name="apple-mobile-web-app-status-bar-style"]', meta, { name: 'apple-mobile-web-app-status-bar-style', content: 'default' });
   set('meta[name="mobile-web-app-capable"]', meta, { name: 'mobile-web-app-capable', content: 'yes' });
   document.title = 'ciircle';
-  set('meta[name="theme-color"]', meta, { name: 'theme-color', content: '#fafaf9' });
+  document.querySelectorAll('meta[name="theme-color"][media]').forEach((e) => e.remove());
+  set('meta[name="theme-color"]', meta, { name: 'theme-color', content: color.bgApp });
+  set('meta[name="color-scheme"]', meta, { name: 'color-scheme', content: darkMode ? 'dark only' : 'light only' });
   // Siden må aldrig kunne rulle sidelæns eller zoome ind på felter
   const style = document.createElement('style');
   // Lys app-baggrund som standard, så browserens top og bund passer (mørke skærme sætter selv deres farve)
-  style.textContent = 'html,body{overflow-x:hidden;overscroll-behavior:none;background-color:#fafaf9}';
+  style.textContent = `html,body{overflow-x:hidden;overscroll-behavior:none;background-color:${color.bgApp};color-scheme:${darkMode ? 'dark' : 'light'}}`;
   document.head.appendChild(style);
   set('meta[name="viewport"]', meta, { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover' });
 }

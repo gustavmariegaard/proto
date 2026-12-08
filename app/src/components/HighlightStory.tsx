@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { imageSource } from '@/lib/media';
 import type { MomentCard } from '@/lib/moments';
-import { color, font } from '@/theme/tokens';
+import { color, font, darkMode } from '@/theme/tokens';
 import { Icon } from './Icon';
 import { T } from './T';
 import { VideoView } from './VideoView';
@@ -88,7 +88,7 @@ export function HighlightStory({ items, title, startAt = 0, onClose, actions }: 
 
   return (
     <View style={s.root} accessibilityLabel={`Samlingen ${title}`}>
-      <StatusBar style="dark" />
+      <StatusBar style={darkMode ? 'light' : 'dark'} />
       <LightEdges />
       <View style={StyleSheet.absoluteFill}>
         {current.media_path && current.layout ? (

@@ -191,7 +191,7 @@ const s = StyleSheet.create({
   ids: { flexGrow: 0, borderTopWidth: 1, borderTopColor: color.borderDefault },
   idsIn: { gap: 8, paddingVertical: 10, paddingHorizontal: 12 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, maxWidth: 180, paddingLeft: 6, paddingRight: 12, borderRadius: radius.pill, backgroundColor: color.bgSubtle },
-  chipOn: { backgroundColor: color.ink900 },
+  chipOn: { backgroundColor: color.actionPrimary },
   /* Ligger over Hjem og topbaren, men under bundmenuen (z-index 20) */
   layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 15 },
   // Gradient i stedet for baggrundsfarve på web: ellers farver Safari sin top og bund sort

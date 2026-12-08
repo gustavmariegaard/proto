@@ -6,7 +6,7 @@ import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, useW
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { imageSource } from '@/lib/media';
-import { TAP } from '@/theme/tokens';
+import { TAP, darkMode } from '@/theme/tokens';
 import { Glass } from './Glass';
 import { Icon } from './Icon';
 import { T } from './T';
@@ -98,7 +98,7 @@ export function MediaViewer({ paths, video = false, startAt = 0, onClose, label 
 
   return (
     <View style={s.root} accessibilityViewIsModal>
-      <StatusBar style="dark" />
+      <StatusBar style={darkMode ? 'light' : 'dark'} />
       <LightEdges />
       <Animated.View style={[StyleSheet.absoluteFill, s.black, { opacity: bgOpacity }]} />
 

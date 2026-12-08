@@ -6,7 +6,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { CircleBackdrop } from '@/components/CircleBackdrop';
 import { T } from '@/components/T';
 import { INK, useDarkChrome } from '@/lib/useDarkChrome';
-import { color, font, radius } from '@/theme/tokens';
+import { color, font, radius, darkMode } from '@/theme/tokens';
 
 const points: { icon: IconName; title: string; text: string }[] = [
   { icon: 'sliders', title: 'Dit feed. Dine regler.', text: 'Du bestemmer, hvad du ser.' },
@@ -20,7 +20,7 @@ export default function Landing() {
   useDarkChrome();
   return (
     <View style={s.root}>
-      <StatusBar style="dark" />
+      <StatusBar style={darkMode ? 'light' : 'dark'} />
       <CircleBackdrop />
       <SafeAreaView style={s.safe}>
         <T v="titleXl" c={color.textPrimary} style={s.logo} accessibilityRole="header">

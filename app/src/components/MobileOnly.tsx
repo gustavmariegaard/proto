@@ -5,7 +5,7 @@ import { CircleBackdrop } from './CircleBackdrop';
 import { T } from './T';
 import { color } from '@/theme/tokens';
 
-const INK = '#fafaf9';
+const INK = color.bgApp;
 
 /** Er vi på en telefon? (berøringsskærm og smal skærm). Kun relevant på web. */
 function isPhone() {

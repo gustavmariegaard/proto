@@ -5,6 +5,7 @@ import { AccScreen, SetRow } from '@/components/AccountParts';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { canPost, roleLabel, useActingAs } from '@/lib/actingAs';
+import { darkMode, schemePref } from '@/theme/tokens';
 import { T } from '@/components/T';
 import { useMe, useSession } from '@/lib/session';
 import { languageByCode } from '@/lib/settings';
@@ -25,6 +26,7 @@ export default function Settings() {
   const me = useMe();
   const { signOut } = useSession();
   const { acting, switchTo } = useActingAs(me.id);
+  const schemeHint = schemePref === 'system' ? 'Følger telefonen' : schemePref === 'moerk' ? 'Mørk' : 'Lys';
   const [language, setLanguage] = useState('da');
   const [status, setStatus] = useState<Status>('ingen');
   const [children, setChildren] = useState<string[]>([]);
@@ -78,6 +80,10 @@ export default function Settings() {
           <SetRow icon="bell" title="Notifikationer" hint="Push på telefonen, og hvad du vil have besked om" onPress={() => router.push('/indstillinger/notifikationer')} />
         </Group>
 
+        <Group title="Udseende">
+          <SetRow icon={darkMode ? 'moon' : 'sun'} title="Udseende" hint={schemeHint} onPress={() => router.push('/indstillinger/udseende')} />
+        </Group>
+
         <Group title="Sprog">
           <SetRow icon="chat" title="Sprog og oversættelse" hint={`${languageByCode(language).native} · oversæt opslag og beskeder`} onPress={() => router.push('/indstillinger/sprog')} />
         </Group>
@@ -108,6 +114,10 @@ export default function Settings() {
 
       <Group title="Notifikationer">
         <SetRow icon="bell" title="Notifikationer" hint="Push på telefonen, og hvad du vil have besked om" onPress={() => router.push('/indstillinger/notifikationer')} />
+      </Group>
+
+      <Group title="Udseende">
+        <SetRow icon={darkMode ? 'moon' : 'sun'} title="Udseende" hint={schemeHint} onPress={() => router.push('/indstillinger/udseende')} />
       </Group>
 
       <Group title="Indsigt">

@@ -471,7 +471,7 @@ export default function Conversation() {
 
       {copied && (
         <View style={[s.toast, { bottom: 90 + insets.bottom }]} pointerEvents="none" accessibilityRole="alert">
-          <T v="captionStrong" c={color.white}>
+          <T v="captionStrong" c={color.textOnAction}>
             Kopieret
           </T>
         </View>
@@ -548,5 +548,5 @@ const s = StyleSheet.create({
   menuCard: { overflow: 'hidden', borderRadius: 20, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.bgSurface },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 14 },
   menuLine: { borderTopWidth: 1, borderTopColor: color.borderDefault },
-  toast: { position: 'absolute', alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: color.ink900 },
+  toast: { position: 'absolute', alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: color.actionPrimary },
 });

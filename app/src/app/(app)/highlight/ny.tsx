@@ -148,7 +148,7 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   cell: { width: '32%' },
   tile: { aspectRatio: 9 / 16, overflow: 'hidden', borderRadius: 10, backgroundColor: color.bgSubtle },
-  textTile: { alignItems: 'center', justifyContent: 'center', padding: 8, backgroundColor: color.green200 },
+  textTile: { alignItems: 'center', justifyContent: 'center', padding: 8, backgroundColor: color.noteBg },
   videoTile: { backgroundColor: color.ink900 },
   onRing: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 10, borderWidth: 3, borderColor: color.accentHighlight },
   time: { position: 'absolute', left: 6, bottom: 6, right: 6, textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },

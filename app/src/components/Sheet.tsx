@@ -44,7 +44,12 @@ const dimStyle = (opacity: number) =>
  * Web: laget bag arket får en næsten usynlig tone i appens baggrundsfarve. Safari bruger farven på
  * faste lag i kanten til sin top og bund; med et helt gennemsigtigt lag bliver de sorte.
  */
-const edgeTint = Platform.OS === 'web' ? { backgroundColor: 'rgba(250,250,249,0.02)' } : null;
+const edgeTint = Platform.OS === 'web' ? { backgroundColor: hexA(color.bgApp, 0.02) } : null;
+/** #rrggbb → rgba(r,g,b,a) */
+function hexA(hex: string, a: number) {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
 type Props = {
   open: boolean;

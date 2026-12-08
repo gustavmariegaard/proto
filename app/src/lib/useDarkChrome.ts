@@ -3,8 +3,8 @@ import { useCallback } from 'react';
 import { Platform } from 'react-native';
 import { color } from '@/theme/tokens';
 
-/** Baggrund på login-skærmene: samme lyse grå som resten af appen */
-export const INK = '#fafaf9';
+/** Baggrund på login-skærmene: samme baggrund som resten af appen (lys eller mørk) */
+export const INK = color.bgApp;
 
 /** Mobilbrowserens top og bund følger login-skærmenes baggrund (kun web) */
 export function useDarkChrome(chrome: string = INK) {

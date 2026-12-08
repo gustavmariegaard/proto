@@ -13,7 +13,7 @@ import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { ago } from '@/lib/time';
 import type { PostCard } from '@/lib/types';
-import { color, font, radius, TAP } from '@/theme/tokens';
+import { color, font, radius, TAP, darkMode } from '@/theme/tokens';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
@@ -162,7 +162,7 @@ export function MomentStory({ moments, startAtUnseen, onEnd, onBeforeStart, onCl
       accessibilityLabel={`Moment fra ${who}`}
       {...pan.panHandlers}
     >
-      <StatusBar style="dark" />
+      <StatusBar style={darkMode ? 'light' : 'dark'} />
       <LightEdges />
       {/* Billedet fylder hele skærmen */}
       <View style={[StyleSheet.absoluteFill, s.photo]}>

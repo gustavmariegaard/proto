@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { INK, useDarkChrome } from '@/lib/useDarkChrome';
-import { color, font, radius, TAP } from '@/theme/tokens';
+import { color, font, radius, TAP, darkMode } from '@/theme/tokens';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 import { T } from './T';
@@ -45,7 +45,7 @@ export function CreateShell({ kind, switchable, progress, kicker, title, lead, o
   useDarkChrome();
   return (
     <View style={s.root}>
-      <StatusBar style="dark" />
+      <StatusBar style={darkMode ? 'light' : 'dark'} />
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={s.top}>

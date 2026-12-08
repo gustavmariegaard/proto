@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { INK, useDarkChrome } from '@/lib/useDarkChrome';
-import { color, TAP } from '@/theme/tokens';
+import { color, TAP, darkMode } from '@/theme/tokens';
 import { CircleBackdrop } from './CircleBackdrop';
 import { Icon } from './Icon';
 import { T } from './T';
@@ -26,7 +26,7 @@ export function AuthShell({ title, kicker, progress, onBack, children, footer }:
   const back = onBack === false ? null : onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
   return (
     <View style={s.root}>
-      <StatusBar style="dark" />
+      <StatusBar style={darkMode ? 'light' : 'dark'} />
       <View style={[StyleSheet.absoluteFill, { opacity: 0.7 }]}>
         <CircleBackdrop />
       </View>

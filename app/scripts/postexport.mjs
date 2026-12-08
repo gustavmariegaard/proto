@@ -26,7 +26,7 @@ const fonts = [];
 const preload = fonts.map((f) => `<link rel="preload" href="${base}${f}" as="font" type="font/ttf" crossorigin>`).join('');
 
 // Startskærm: bliver stående, til appen melder klar (window.__ciircleReady), og fader så ud. Højst 10 sek.
-const splash = `<div id="ciircle-splash" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#fafaf9;z-index:9999">
+const splash = `<div id="ciircle-splash" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9999">
 <svg width="72" height="72" viewBox="0 0 72 72" fill="none" aria-label="ciircle"><rect width="72" height="72" rx="20" fill="#171717"/><circle cx="27" cy="36" r="12" stroke="#21F1A8" stroke-width="6"/><circle cx="45" cy="36" r="12" stroke="white" stroke-width="6"/></svg></div>
 <script>(function(){var done=false;function hide(){if(done)return;done=true;var s=document.getElementById('ciircle-splash');if(!s)return;s.style.transition='opacity .25s ease';s.style.opacity='0';setTimeout(function(){s.remove();},260);}window.__ciircleReady=hide;setTimeout(hide,10000);})();</script>`;
 
@@ -37,13 +37,14 @@ const appleHead = [
   `<meta name="mobile-web-app-capable" content="yes">`,
   `<meta name="apple-mobile-web-app-status-bar-style" content="default">`,
   `<meta name="apple-mobile-web-app-title" content="ciircle">`,
+  // Lys som standard. Har man valgt mørk (eller "følg telefonen" i mørk), skifter scriptet herunder
+  // farverne, før noget vises (Indstillinger → Udseende, gemt på enheden).
   `<meta name="theme-color" content="#fafaf9">`,
-  `<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#fafaf9">`,
-  // Appen er lys: uden dette bliver toppen sort, når telefonen er i mørk tilstand
   `<meta name="color-scheme" content="light only">`,
+  `<script>(function(){try{var p=localStorage.getItem('ciircle.udseende');var d=p==='moerk'||(p==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(!d)return;document.documentElement.className+=' ciircle-dark';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#000000');var c=document.querySelector('meta[name="color-scheme"]');if(c)c.setAttribute('content','dark only');}catch(e){}})();</script>`,
   `<link rel="manifest" href="${base}manifest.webmanifest">`,
   `<link rel="apple-touch-icon" href="${base}apple-touch-icon.png">`,
-  `<style>:root{color-scheme:light only}html,body{background-color:#fafaf9}</style>`,
+  `<style>:root{color-scheme:light only}html,body,#ciircle-splash{background-color:#fafaf9}html.ciircle-dark{color-scheme:dark only}html.ciircle-dark,html.ciircle-dark body,html.ciircle-dark #ciircle-splash{background-color:#000}</style>`,
 ].join('');
 html = html.replace(/<meta name="theme-color"[^>]*>/g, '');
 html = html.replace('</head>', `${appleHead}${preload}</head>`);

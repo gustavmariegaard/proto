@@ -1,4 +1,5 @@
 import { BlurView } from 'expo-blur';
+import { darkMode } from '@/theme/tokens';
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -16,7 +17,7 @@ const edge = { light: 'rgba(255,255,255,0.7)', dark: 'rgba(255,255,255,0.14)' } 
  * Frostet glas (som Instagram): indholdet bagved skinner sløret igennem.
  * Telefon: expo-blur. Web: browserens egen sløring (backdrop-filter).
  */
-export function Glass({ tint = 'light', style, children }: Props) {
+export function Glass({ tint = darkMode ? 'dark' : 'light', style, children }: Props) {
   const flat = StyleSheet.flatten(style as ViewStyle) ?? {};
   const base: ViewStyle = { overflow: 'hidden', borderWidth: 1, borderColor: edge[tint], backgroundColor: fill[tint] };
   if (Platform.OS === 'web') {

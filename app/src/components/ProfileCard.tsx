@@ -105,7 +105,7 @@ export function ProfileCard({ name, username, avatarPath, ring, onRing, ringLabe
         {!!bio?.trim() && <MentionText v="bodyS">{bio.trim()}</MentionText>}
 
         <View style={s.stats}>
-          {stats.map((st) => {
+          {stats.map((st, i) => {
             const text = (
               <T v="bodyS" c={color.textSecondary} accessibilityLabel={st.onPress ? undefined : `${fmtNumber(st.n)} ${st.label}`}>
                 <T v="bodyS" style={s.num}>
@@ -116,7 +116,7 @@ export function ProfileCard({ name, username, avatarPath, ring, onRing, ringLabe
             );
             return st.onPress ? (
               <Pressable
-                key={st.label}
+                key={i}
                 accessibilityRole="link"
                 accessibilityLabel={`${fmtNumber(st.n)} ${st.label}. Se listen`}
                 onPress={st.onPress}
@@ -126,7 +126,7 @@ export function ProfileCard({ name, username, avatarPath, ring, onRing, ringLabe
                 {text}
               </Pressable>
             ) : (
-              <View key={st.label}>{text}</View>
+              <View key={i}>{text}</View>
             );
           })}
         </View>
