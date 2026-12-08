@@ -6,14 +6,44 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "dk.ciircle.app",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "ciircle bruger dine billeder, når du vælger et profilbillede eller deler et opslag.",
-        "NSCameraUsageDescription": "ciircle bruger kameraet, når du tager et billede til et opslag.",
-        "ITSAppUsesNonExemptEncryption": false
+        "NSPhotoLibraryUsageDescription": "ciircle bruger dine billeder, når du vælger et profilbillede, deler et opslag, et moment eller en annonce.",
+        "NSCameraUsageDescription": "ciircle bruger kameraet, når du tager billeder og videoer til opslag og moments, og til videoopkald.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSMicrophoneUsageDescription": "ciircle bruger mikrofonen til opkald og når du optager videoer.",
+        "NSLocationWhenInUseUsageDescription": "ciircle bruger din placering til at vise annoncer i nærheden på Torvet. Den gemmes kun afrundet."
+      },
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -24,7 +54,16 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS",
+        "VIBRATE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -44,13 +83,34 @@
       "expo-font",
       "expo-image",
       "expo-secure-store",
+      "expo-notifications",
       [
         "expo-image-picker",
         {
-          "photosPermission": "ciircle bruger dine billeder, når du vælger et profilbillede eller deler et opslag."
+          "photosPermission": "ciircle bruger dine billeder, når du vælger et profilbillede, deler et opslag, et moment eller en annonce.",
+          "cameraPermission": "ciircle bruger kameraet, når du tager billeder og videoer til opslag og moments.",
+          "microphonePermission": "ciircle bruger mikrofonen, når du optager videoer."
         }
       ],
-      "expo-notifications"
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ciircle bruger din placering til at vise annoncer i nærheden på Torvet. Den gemmes kun afrundet."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120,
+          "resizeMode": "contain",
+          "backgroundColor": "#fafaf9",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#000000"
+          }
+        }
+      ]
     ]
   }
 }

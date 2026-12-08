@@ -12,16 +12,19 @@
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_SUPABASE_URL": "SÆT_SUPABASE_URL_HER",
-        "EXPO_PUBLIC_SUPABASE_KEY": "SÆT_PUBLISHABLE_KEY_HER"
+        "EXPO_PUBLIC_SUPABASE_URL": "https://pgxpcrynivyvfivxalxr.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_kBta1LMLbJAvmBQWsXji5A_DJWrjCVu"
+      },
+      "android": {
+        "buildType": "apk"
       }
     },
     "production": {
       "autoIncrement": true,
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_SUPABASE_URL": "SÆT_SUPABASE_URL_HER",
-        "EXPO_PUBLIC_SUPABASE_KEY": "SÆT_PUBLISHABLE_KEY_HER"
+        "EXPO_PUBLIC_SUPABASE_URL": "https://pgxpcrynivyvfivxalxr.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_kBta1LMLbJAvmBQWsXji5A_DJWrjCVu"
       }
     }
   },
