@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { fmtNumber } from '@/lib/time';
 import { color, darkMode, font, momentRing, radius } from '@/theme/tokens';
 import { Avatar } from './Avatar';
@@ -58,13 +58,29 @@ export function ProfileCard({ name, username, avatarPath, ring, onRing, ringLabe
     <View style={s.card} accessibilityLabel={`Profil: ${name}`}>
       <Svg style={s.banner} width="100%" height={BANNER} pointerEvents="none">
         <Defs>
-          <LinearGradient id="pc-banner" x1="0" y1="0" x2="0.3" y2="1">
-            <Stop offset="0" stopColor={color.accentHighlight} stopOpacity={darkMode ? 0.28 : 0.5} />
-            <Stop offset="0.55" stopColor={color.accentNoteBg} stopOpacity="1" />
-            <Stop offset="1" stopColor={color.bgSurface} stopOpacity="1" />
-          </LinearGradient>
+          {darkMode ? (
+            // Mørk: et blødt grønt lys oppe fra venstre, der glider jævnt over i det sorte (ingen hård kant)
+            <>
+              <LinearGradient id="pc-banner" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#0d4a36" stopOpacity="0.9" />
+                <Stop offset="0.55" stopColor="#06261c" stopOpacity="0.6" />
+                <Stop offset="1" stopColor={color.bgSurface} stopOpacity="1" />
+              </LinearGradient>
+              <RadialGradient id="pc-glow" cx="0.15" cy="0" rx="0.9" ry="1.3" fx="0.15" fy="0">
+                <Stop offset="0" stopColor={color.accentHighlight} stopOpacity="0.32" />
+                <Stop offset="1" stopColor={color.accentHighlight} stopOpacity="0" />
+              </RadialGradient>
+            </>
+          ) : (
+            <LinearGradient id="pc-banner" x1="0" y1="0" x2="0.3" y2="1">
+              <Stop offset="0" stopColor={color.accentHighlight} stopOpacity="0.5" />
+              <Stop offset="0.55" stopColor={color.accentNoteBg} stopOpacity="1" />
+              <Stop offset="1" stopColor={color.bgSurface} stopOpacity="1" />
+            </LinearGradient>
+          )}
         </Defs>
         <Rect width="100%" height="100%" fill="url(#pc-banner)" />
+        {darkMode && <Rect width="100%" height="100%" fill="url(#pc-glow)" />}
       </Svg>
       {corner && <View style={s.corner}>{corner}</View>}
 
