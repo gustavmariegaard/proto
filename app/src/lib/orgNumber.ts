@@ -16,6 +16,36 @@ export const countries: { value: OrgCountry; label: string; numberLabel: string;
 
 export const cleanNumber = (nr: string) => nr.replace(/[^0-9]/g, '');
 
+/**
+ * Landet gættes ud fra telefonens tidszone og sprog/region (ingen opslag på IP-adresse,
+ * som ville kræve en ekstern tjeneste). Standard: Danmark.
+ */
+export function detectCountry(): OrgCountry {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+    if (tz === 'Europe/Oslo') return 'no';
+    if (tz === 'Europe/Stockholm') return 'se';
+    if (tz === 'Europe/Copenhagen') return 'dk';
+    const langs: string[] = typeof navigator !== 'undefined' && Array.isArray((navigator as any).languages) ? (navigator as any).languages : [Intl.DateTimeFormat().resolvedOptions().locale];
+    for (const l of langs) {
+      const [lang, region] = l.toLowerCase().split('-');
+      if (region === 'no' || lang === 'nb' || lang === 'nn' || lang === 'no') return 'no';
+      if (region === 'se' || lang === 'sv') return 'se';
+      if (region === 'dk' || lang === 'da') return 'dk';
+    }
+  } catch {
+    /* Ukendt: Danmark */
+  }
+  return 'dk';
+}
+
+/** Passer nummeret bedre til et andet land? (fx 9 cifre, mens landet er Danmark) */
+export function suggestCountry(current: OrgCountry, nr: string): OrgCountry | null {
+  if (orgNumberValid(current, nr)) return null;
+  const other = (['dk', 'no', 'se'] as OrgCountry[]).find((c) => c !== current && orgNumberValid(c, nr));
+  return other ?? null;
+}
+
 export function orgNumberValid(country: OrgCountry, nr: string): boolean {
   let n = cleanNumber(nr);
   if (country === 'dk') {

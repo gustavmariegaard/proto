@@ -10,8 +10,8 @@ import { useMe } from '@/lib/session';
 import { loadMyPages, switchTo, useUnderGuardian } from '@/lib/actingAs';
 import { CreateButton, CreateLabel, CreateShell, MintTile, OptionRow } from '@/components/CreateFlow';
 import { SegmentedControl } from '@/components/SegmentedControl';
-import { cleanNumber, countries, lookupOrg, orgNumberProblem, orgNumberValid, verifyPage, type OrgCountry, type OrgLookup, type OrgType } from '@/lib/orgNumber';
-import { StyleSheet, View } from 'react-native';
+import { cleanNumber, countries, detectCountry, lookupOrg, orgNumberProblem, orgNumberValid, suggestCountry, verifyPage, type OrgCountry, type OrgLookup, type OrgType } from '@/lib/orgNumber';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { color } from '@/theme/tokens';
 
@@ -29,14 +29,16 @@ function handleFrom(name: string) {
 /**
  * Opret side: sider er virksomheder og foreninger, der bekræftes med CVR-nummer (DK)
  * eller organisationsnummer (NO/SE).
- * Trin 1: Hvad er siden for, land og nummer → slå op i registret ("Er det jer?")
+ * Trin 1: Hvad er siden for og nummer (landet findes automatisk) → slå op i registret ("Er det jer?")
  * Trin 2: Navn (fra registret), kategori, beskrivelse og billede → Opret
  */
 export default function NewPage() {
   const me = useMe();
   const [step, setStep] = useState<1 | 2>(1);
   const [type, setType] = useState<OrgType>('virksomhed');
-  const [country, setCountry] = useState<OrgCountry>('dk');
+  // Landet findes automatisk (tidszone og sprog); kan skiftes, hvis det er forkert
+  const [country, setCountry] = useState<OrgCountry>(detectCountry);
+  const [pickCountry, setPickCountry] = useState(false);
   const [nr, setNr] = useState('');
   const [found, setFound] = useState<OrgLookup | null>(null);
   const [looking, setLooking] = useState(false);
@@ -50,6 +52,8 @@ export default function NewPage() {
   const child = useUnderGuardian(me.id);
   const c = countries.find((x) => x.value === country)!;
   const problem = orgNumberProblem(country, nr);
+  const hint = suggestCountry(country, nr);
+  const hintLabel = hint === 'no' ? 'norsk organisasjonsnummer' : hint === 'se' ? 'svensk organisationsnummer' : 'dansk CVR-nummer';
   const ready = orgNumberValid(country, nr);
 
   const look = async () => {
@@ -185,19 +189,23 @@ export default function NewPage() {
         <OptionRow role="radio" icon="circles" title="Forening" text="Sportsklub, grundejerforening, frivillig forening …" on={type === 'forening'} onPress={() => setType('forening')} />
       </View>
 
-      <CreateLabel>Land</CreateLabel>
-      <View style={{ alignSelf: 'stretch' }}>
-        <SegmentedControl
-          label="Land"
-          value={country}
-          onChange={(v) => {
-            setCountry(v);
-            setFound(null);
-            setError('');
-          }}
-          options={countries.map((x) => ({ value: x.value, label: x.label }))}
-        />
-      </View>
+      {pickCountry && (
+        <>
+          <CreateLabel>Land</CreateLabel>
+          <View style={{ alignSelf: 'stretch' }}>
+            <SegmentedControl
+              label="Land"
+              value={country}
+              onChange={(v) => {
+                setCountry(v);
+                setFound(null);
+                setError('');
+              }}
+              options={countries.map((x) => ({ value: x.value, label: x.label }))}
+            />
+          </View>
+        </>
+      )}
 
       <View style={{ alignSelf: 'stretch', gap: 6 }}>
         <TextField
@@ -213,10 +221,39 @@ export default function NewPage() {
           maxLength={14}
           placeholder={c.example}
         />
-        {!!problem && (
+        {!!problem && !hint && (
           <T v="caption" c={color.danger}>
             {problem}
           </T>
+        )}
+        {/* Ligner nummeret et andet lands? Tilbyd at skifte */}
+        {!!hint && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setCountry(hint);
+              setFound(null);
+              setError('');
+            }}
+            hitSlop={6}
+          >
+            <T v="caption" c={color.textSecondary}>
+              Ligner et {hintLabel}.{' '}
+              <T v="captionStrong" style={{ textDecorationLine: 'underline' }}>
+                Brug {countries.find((x) => x.value === hint)!.label}
+              </T>
+            </T>
+          </Pressable>
+        )}
+        {!pickCountry && (
+          <Pressable accessibilityRole="button" onPress={() => setPickCountry(true)} hitSlop={6}>
+            <T v="caption" c={color.textSecondary}>
+              {c.label} · {c.numberLabel}.{' '}
+              <T v="captionStrong" style={{ textDecorationLine: 'underline' }}>
+                Ikke i {c.label}?
+              </T>
+            </T>
+          </Pressable>
         )}
         {type === 'forening' && country === 'dk' && (
           <T v="caption" c={color.textSecondary}>
