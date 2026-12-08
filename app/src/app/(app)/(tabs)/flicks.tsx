@@ -1,3 +1,4 @@
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -179,7 +180,7 @@ function FlicksFeed() {
         />
       )}
 
-      {/* Diskrete faner som tekst (fed + streg = valgt) og et lille ikon til at justere interesser */}
+      {/* Skiftet Interesser / Følger og et lille ikon til at justere interesser */}
       <Pressable accessibilityRole="button" accessibilityLabel="Juster dine interesser" onPress={() => setEditing(true)} style={[s.icon, { top: topInset }]} hitSlop={4}>
         <View style={shadowIcon}>
           <Icon name="sliders" size={22} color="#fff" />
@@ -187,19 +188,18 @@ function FlicksFeed() {
       </Pressable>
       {/* Fanerne i midten. Rækken holder sig fri af ⋯ til højre, så den ikke fanger trykket */}
       <View style={[s.top, { top: topInset }]}>
-        <View style={s.modes} accessibilityRole="radiogroup" accessibilityLabel="Vælg feed">
-          {(['interesser', 'foelger'] as Mode[]).map((m) => {
-            const on = mode === m;
-            return (
-              <Pressable key={m} accessibilityRole="radio" accessibilityState={{ selected: on, checked: on }} onPress={() => switchTo(m)} style={s.mode}>
-                <T style={[s.modeText, !on && s.modeOff]} c="#fff">
-                  {m === 'interesser' ? 'Interesser' : 'Følger'}
-                </T>
-                <View style={[s.bar, on && s.barOn]} />
-              </Pressable>
-            );
-          })}
-        </View>
+        {/* Samme skift som resten af appen (Feed / Sider), i mørkt glas over videoen */}
+        <SegmentedControl
+          onDark
+          label="Vælg feed"
+          value={mode}
+          onChange={switchTo}
+          style={{ width: 220 }}
+          options={[
+            { value: 'interesser', label: 'Interesser' },
+            { value: 'foelger', label: 'Følger' },
+          ]}
+        />
       </View>
 
       <FlickCommentsSheet
@@ -254,12 +254,6 @@ const s = StyleSheet.create({
   // Fanerne står i midten; ⋯ på selve flicken ligger til højre
   top: { position: 'absolute', left: 64, right: 64, height: TAP, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', zIndex: 10 },
   icon: { position: 'absolute', left: 10, zIndex: 10, width: TAP, height: TAP, alignItems: 'center', justifyContent: 'center' },
-  modes: { flexDirection: 'row', gap: 4 },
-  mode: { height: TAP, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
-  modeText: { fontFamily: font.bodyBold, fontSize: 16, lineHeight: 22, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
-  modeOff: { opacity: 0.65 },
-  bar: { position: 'absolute', bottom: 6, width: 18, height: 2.5, borderRadius: 2, backgroundColor: 'transparent' },
-  barOn: { backgroundColor: '#fff' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32 },
   ghost: { minHeight: TAP, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', justifyContent: 'center' },
 });

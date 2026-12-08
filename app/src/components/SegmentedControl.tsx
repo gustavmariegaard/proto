@@ -12,17 +12,19 @@ type Props<V extends string> = {
   style?: ViewStyle;
   /** Forældet: alle skift har nu samme udtryk som Hjem (Feed/Sider). Ignoreres. */
   glass?: boolean;
+  /** Over video (Flicks): altid mørkt glas med lys tekst, uanset lys/mørk tilstand */
+  onDark?: boolean;
 };
 
 /**
  * Skift mellem 2–3 visninger. Samme udtryk overalt (som Feed / Sider på Hjem):
  * rund pille af frostet glas med en blød skygge, og den valgte som en rund pille ovenpå.
  */
-export function SegmentedControl<V extends string>({ options, value, onChange, label, style }: Props<V>) {
+export function SegmentedControl<V extends string>({ options, value, onChange, label, style, onDark = false }: Props<V>) {
   const glass = true;
   const Wrap = Glass;
   return (
-    <Wrap style={(glass ? [s.glass, style] : [s.wrap, style]) as ViewStyle[]}>
+    <Wrap tint={onDark ? 'dark' : undefined} style={(glass ? [s.glass, style] : [s.wrap, style]) as ViewStyle[]}>
     <View style={[s.inner, glass && s.innerGlass]} accessibilityRole="tablist" accessibilityLabel={label}>
       {options.map((o) => {
         const on = o.value === value;
@@ -32,9 +34,9 @@ export function SegmentedControl<V extends string>({ options, value, onChange, l
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.value)}
-            style={[s.item, glass && s.itemGlass, on && s.on, on && glass && s.onGlass]}
+            style={[s.item, glass && s.itemGlass, on && (onDark ? s.onDark : s.on), on && glass && s.onGlass]}
           >
-            <T v="captionStrong" c={on ? color.textPrimary : color.textSecondary} numberOfLines={1}>
+            <T v="captionStrong" c={onDark ? (on ? '#fff' : 'rgba(255,255,255,0.65)') : on ? color.textPrimary : color.textSecondary} numberOfLines={1}>
               {o.label}
             </T>
           </Pressable>
@@ -57,6 +59,7 @@ const s = StyleSheet.create({
   item: { flex: 1, minWidth: 0, height: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   // Mørk tilstand: den valgte er lysere end sporet (ellers ser den ud som et hul)
   on: { backgroundColor: color.segmentOn },
+  onDark: { backgroundColor: 'rgba(255,255,255,0.18)' },
   /* På glas: lille skygge, så den valgte ligger oven på (tydelig, også før man ruller) */
   onGlass: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
 });

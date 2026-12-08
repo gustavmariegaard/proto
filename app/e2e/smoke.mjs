@@ -114,6 +114,10 @@ await check('Debat: Følger', async () => {
 });
 await check('Flicks', async () => {
   await go('/flicks');
+  // Samme skift som resten af appen
+  const sw = page.getByRole('tablist', { name: 'Vælg feed' });
+  await sw.getByRole('tab', { name: 'Følger' }).click();
+  await sw.getByRole('tab', { name: 'Interesser' }).click();
 });
 await check('Profil', async () => {
   await go('/profil');
