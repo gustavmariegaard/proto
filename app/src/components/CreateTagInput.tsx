@@ -20,7 +20,7 @@ type Props = {
   flow?: boolean;
 };
 
-/** Tags på opslag (prototypens TagInput): skriv selv, eller vælg blandt forslag. Højst fem. */
+/** Kategorier på opslag og flicks: skriv selv, eller vælg blandt forslag. Højst fem. */
 export function CreateTagInput({ tags, onTags, error = false, required = false, hint, flow = false }: Props) {
   const [text, setText] = useState('');
   const q = text.trim().replace(/^#/, '');
@@ -42,7 +42,7 @@ export function CreateTagInput({ tags, onTags, error = false, required = false, 
       {flow && required ? (
         <View style={s.flowHead}>
           <T v="headingS" accessibilityRole="header">
-            Tags
+            Kategorier
           </T>
           <View style={[s.req, tags.length > 0 && s.reqDone]}>
             <T v="micro" c={color.ink900}>
@@ -52,7 +52,7 @@ export function CreateTagInput({ tags, onTags, error = false, required = false, 
         </View>
       ) : (
       <T v={flow ? 'label' : 'headingS'} c={flow ? color.textSecondary : undefined} accessibilityRole="header">
-        Tags{' '}
+        Kategorier{' '}
         {!required && (
           <T v="caption" c={color.textSecondary}>
             (valgfrit)
@@ -62,24 +62,24 @@ export function CreateTagInput({ tags, onTags, error = false, required = false, 
       )}
       <T v="caption" c={error ? color.danger : color.textSecondary} accessibilityLiveRegion="polite">
         {error
-          ? 'Tilføj mindst ét tag, så andre kan finde opslaget.'
-          : (hint ?? (required ? `Højst ${MAX_TAGS} tags pr. opslag` : `Gør opslaget lettere at finde, fx #Bagning eller #Håndbold. Højst ${MAX_TAGS}.`))}
+          ? 'Vælg mindst én kategori, så opslaget når dem, der interesserer sig for emnet.'
+          : (hint ?? (required ? `Hvad handler opslaget om? Vælg op til ${MAX_TAGS} kategorier.` : `Kategorier gør opslaget lettere at finde, fx Bagning eller Håndbold. Højst ${MAX_TAGS}.`))}
       </T>
       {tags.length > 0 && (
         <View style={s.wrap}>
           {tags.map((t) => (
-            <TagChip key={t} selected flow={flow} label={`Fjern tagget ${t}`} onPress={() => onTags(tags.filter((x) => x !== t))} icon="close">
-              {`#${t}`}
+            <TagChip key={t} selected flow={flow} label={`Fjern kategorien ${t}`} onPress={() => onTags(tags.filter((x) => x !== t))} icon="close">
+              {t}
             </TagChip>
           ))}
         </View>
       )}
       {!full && (
         <TextField
-          label="Skriv et tag"
+          label="Søg eller skriv en kategori"
           showLabel={false}
           dark={flow}
-          placeholder="Skriv et tag, fx Cykelstier"
+          placeholder="Søg eller skriv en kategori, fx Cykelstier"
           value={text}
           autoCapitalize="sentences"
           returnKeyType="done"
@@ -92,12 +92,12 @@ export function CreateTagInput({ tags, onTags, error = false, required = false, 
         <View style={s.wrap} accessibilityLabel="Forslag">
           {!!q && !known.some((k) => k.toLowerCase() === q.toLowerCase()) && (
             <TagChip flow={flow} onPress={() => add(q)} icon="plus">
-              {`Nyt tag: #${q}`}
+              {`Ny kategori: ${q}`}
             </TagChip>
           )}
           {suggestions.map((t) => (
             <TagChip key={t} flow={flow} onPress={() => add(t)} icon="plus">
-              {`#${t}`}
+              {t}
             </TagChip>
           ))}
         </View>

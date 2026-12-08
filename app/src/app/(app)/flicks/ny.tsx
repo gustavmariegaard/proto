@@ -90,7 +90,7 @@ export default function NewFlick() {
         progress={[2, 2]}
         kicker="Trin 2 af 2"
         title="Gør den klar"
-        lead="Vælg mindst ét tag, så andre kan finde din flick."
+        lead="Vælg mindst én kategori, så andre kan finde din flick."
         onClose={() => setCaptured(null)}
         closeIcon="chevron-left"
         closeLabel="Tilbage"
@@ -107,7 +107,7 @@ export default function NewFlick() {
               </T>
             )}
             <CreateButton loading={busy} disabled={tags.length === 0} onPress={share}>
-              {tags.length === 0 ? 'Tilføj et tag for at dele' : 'Del flick'}
+              {tags.length === 0 ? 'Vælg en kategori for at dele' : 'Del flick'}
             </CreateButton>
           </>
         }

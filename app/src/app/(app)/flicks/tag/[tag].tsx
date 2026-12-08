@@ -33,7 +33,7 @@ export default function FlickTag() {
 
   return (
     <View style={s.root}>
-      <PageHeader title={`#${tag}`} />
+      <PageHeader title={tag ?? 'Kategori'} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={s.head}>
           <T v="bodyS" c={color.textSecondary}>
@@ -44,7 +44,7 @@ export default function FlickTag() {
           <ActivityIndicator style={{ marginTop: 40 }} color={color.textPrimary} />
         ) : flicks.length === 0 ? (
           <T v="bodyS" c={color.textSecondary} style={s.empty}>
-            Ingen flicks med #{tag} endnu.
+            Ingen flicks i kategorien {tag} endnu.
           </T>
         ) : (
           <FlickGrid flicks={flicks} />

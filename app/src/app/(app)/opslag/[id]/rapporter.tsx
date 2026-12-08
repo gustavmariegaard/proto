@@ -59,7 +59,7 @@ export default function Report() {
   const first = post.author_name.split(' ')[0];
   const tags = post.tags;
   const reasons = tags.length
-    ? [{ id: 'kategori', icon: 'compass' as IconName, title: 'Forkert kategoriseret', hint: tags.length > 1 ? 'Et eller flere tags passer ikke' : `Passer ikke til #${tags[0]}` }, ...reportReasons]
+    ? [{ id: 'kategori', icon: 'compass' as IconName, title: 'Forkert kategoriseret', hint: tags.length > 1 ? 'En eller flere kategorier passer ikke' : `Passer ikke til kategorien ${tags[0]}` }, ...reportReasons]
     : reportReasons;
   const needsText = reason === 'andet';
   const pickTags = reason === 'kategori' && tags.length > 1;
@@ -93,7 +93,7 @@ export default function Report() {
   }
 
   const status =
-    reason === null ? 'Vælg, hvad der er galt.' : pickTags && wrongTags.length === 0 ? 'Vælg mindst ét tag.' : needsText && !canSend ? 'Skriv et par ord om problemet.' : '';
+    reason === null ? 'Vælg, hvad der er galt.' : pickTags && wrongTags.length === 0 ? 'Vælg mindst én kategori.' : needsText && !canSend ? 'Skriv et par ord om problemet.' : '';
 
   return shell(
     'Hvad er der galt?',
@@ -102,18 +102,18 @@ export default function Report() {
         {reasons.map((r) => (
           <View key={r.id} style={{ gap: 10 }}>
             <OptionRow role="radio" icon={r.icon} title={r.title} text={r.hint} on={reason === r.id} onPress={() => setReason(r.id)} />
-            {/* Tags vises lige under valget */}
+            {/* Kategorierne vises lige under valget */}
             {r.id === 'kategori' && pickTags && (
               <View style={s.tagPick}>
                 <T v="label" c={color.textSecondary}>
-                  Hvilke tags passer ikke?
+                  Hvilke kategorier passer ikke?
                 </T>
                 <View style={s.tags}>
                   {tags.map((t) => {
                     const sel = wrongTags.includes(t);
                     return (
                       <Chip key={t} selected={sel} icon={sel ? 'check' : undefined} iconSize={16} onPress={() => setWrongTags((w) => (sel ? w.filter((x) => x !== t) : [...w, t]))}>
-                        {`#${t}`}
+                        {t}
                       </Chip>
                     );
                   })}

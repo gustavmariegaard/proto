@@ -216,11 +216,11 @@ export function PostCard({ post, onRemoved, onComments, feed = false }: Props) {
       {post.shared_post_id && <SharedPost id={post.shared_post_id} />}
 
       {post.tags.length > 0 && (
-        <View style={s.tags} accessibilityLabel="Tags">
+        <View style={s.tags} accessibilityLabel="Kategorier">
           {post.tags.map((t) => (
             <View key={t} style={s.tag}>
               <T v="captionStrong" c={color.textSecondary}>
-                #{t}
+                {t}
               </T>
             </View>
           ))}

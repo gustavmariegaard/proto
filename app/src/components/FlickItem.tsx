@@ -169,17 +169,17 @@ export const FlickItem = memo(function FlickItem({ flick, height, bottomInset, t
           {flick.tags.length > 0 && (
             <View style={s.tags}>
               {flick.tags.map((t) => (
-                // Tryk på et hashtag: alle flicks med det tag
+                // Tryk på en kategori: alle flicks i den kategori
                 <T
                   key={t}
                   v="captionStrong"
                   c="rgba(255,255,255,0.85)"
                   accessibilityRole="link"
-                  accessibilityLabel={`Se flicks med #${t}`}
+                  accessibilityLabel={`Se flicks i kategorien ${t}`}
                   onPress={() => router.push({ pathname: '/flicks/tag/[tag]', params: { tag: t } })}
                   style={[s.tag, s.textShadow]}
                 >
-                  #{t}
+                  {t}
                 </T>
               ))}
             </View>
