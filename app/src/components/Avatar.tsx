@@ -63,7 +63,7 @@ export function Avatar({ name, path, uri, size = 'M', tone = 'blue', initials: l
   return (
     <View style={[s.base, { width: d, height: d, borderRadius: d / 2, backgroundColor: t.bg }]} accessible={false}>
       {src ? (
-        <Image source={src} style={{ width: d, height: d }} contentFit="cover" transition={150} />
+        <Image cachePolicy="memory-disk" source={src} style={{ width: d, height: d }} contentFit="cover" transition={150} />
       ) : (
         <T c={t.fg} style={f}>
           {letters ?? initials(name)}

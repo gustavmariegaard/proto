@@ -16,6 +16,7 @@ import { supabase } from '@/lib/supabase';
 import type { NotificationRow } from '@/lib/types';
 import { color, radius } from '@/theme/tokens';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { RowSkeleton } from '@/components/Skeleton';
 
 type Row = NotificationRow & { event?: { title: string } | null; group?: { name: string } | null };
 
@@ -312,6 +313,7 @@ export default function Notifications() {
         }
       >
         <PushPrompt />
+        {rows === null && <RowSkeleton />}
         {rows && groups.length === 0 && (
           <T v="bodyS" c={color.textSecondary} style={{ textAlign: 'center' }}>
             Du har ingen notifikationer

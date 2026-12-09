@@ -15,6 +15,10 @@ import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import type { PostCard as Post } from '@/lib/types';
 import { color, shadow, TAB_SPACE } from '@/theme/tokens';
+import { PostSkeleton } from '@/components/Skeleton';
+
+/** Animationer af flytning og gennemsigtighed kører på telefonens egen tråd (web understøtter det ikke) */
+const NATIVE = Platform.OS !== 'web';
 
 const PAGE = 20;
 type Feed = 'venner' | 'interesser';
@@ -57,7 +61,7 @@ export default function Home() {
     last.current = top;
     if (h === hidden.current) return;
     hidden.current = h;
-    Animated.timing(hide, { toValue: h ? 1 : 0, duration: 250, useNativeDriver: false }).start();
+    Animated.timing(hide, { toValue: h ? 1 : 0, duration: 250, useNativeDriver: NATIVE }).start();
   };
 
   const load = useCallback(async () => {
@@ -211,7 +215,7 @@ export default function Home() {
           onEndReachedThreshold={0.5}
           ListEmptyComponent={
             posts === null ? (
-              <ActivityIndicator style={{ marginTop: 40 }} color={color.textPrimary} />
+              <PostSkeleton />
             ) : (
               <T v="bodyS" c={color.textSecondary} style={s.empty}>
                 {asPage

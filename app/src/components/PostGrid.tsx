@@ -34,7 +34,7 @@ export function PostGrid({ posts }: { posts: PostCard[] }) {
                   <Icon name="clip" size={24} color={color.white} />
                 </View>
               ) : img ? (
-                <Image source={imageSource(img)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+                <Image cachePolicy="memory-disk" source={imageSource(img)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
               ) : (
                 <T style={s.textTxt} numberOfLines={4}>
                   {p.text}

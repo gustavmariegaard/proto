@@ -15,6 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { fmtNumber } from '@/lib/time';
 import type { PostCard as Post } from '@/lib/types';
 import { color, radius } from '@/theme/tokens';
+import { PostSkeleton } from '@/components/Skeleton';
 
 const PAGE = 20;
 type Kind = 'debat' | 'feed';
@@ -163,7 +164,7 @@ export default function Category() {
         renderItem={({ item }) => <PostCard post={item} onRemoved={() => setPosts((l) => l?.filter((x) => x.id !== item.id) ?? null)} />}
         ListEmptyComponent={
           posts === null ? (
-            <ActivityIndicator color={color.textPrimary} style={{ marginTop: 24 }} />
+            <PostSkeleton />
           ) : (
             <T v="bodyS" c={color.textSecondary} style={{ textAlign: 'center', marginTop: 16 }}>
               Der er ingen opslag i kategorien endnu.

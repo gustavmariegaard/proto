@@ -16,6 +16,7 @@ import { conversationTitle, isUnread, myConversations, type ConversationRow } fr
 import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { color, font, radius } from '@/theme/tokens';
+import { RowSkeleton } from '@/components/Skeleton';
 
 type Tab = 'alle' | 'personer' | 'cirkler';
 
@@ -145,7 +146,7 @@ export default function Messages() {
           </>
         )}
 
-        {rows === null ? null : shown.length > 0 ? (
+        {rows === null ? <RowSkeleton /> : shown.length > 0 ? (
           <View style={s.list}>
             {shown.map((c, i) => {
               const unread = isUnread(c, me.id);

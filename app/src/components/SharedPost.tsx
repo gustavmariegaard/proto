@@ -56,7 +56,7 @@ export function SharedPost({ id, compact, onDark }: { id: string; compact?: bool
             <Icon name="clip" size={28} color={color.white} />
           </View>
         ) : (
-          <Image source={imageSource(post.image_paths[0])} style={s.media} contentFit="cover" transition={150} />
+          <Image cachePolicy="memory-disk" source={imageSource(post.image_paths[0])} style={s.media} contentFit="cover" transition={150} />
         ))}
     </Pressable>
   );

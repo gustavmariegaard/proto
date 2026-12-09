@@ -23,6 +23,9 @@ import { T } from './T';
 import { VideoView } from './VideoView';
 import { MomentCanvas, readLayout } from './MomentCanvas';
 
+/** Animationer af flytning og gennemsigtighed kører på telefonens egen tråd (web understøtter det ikke) */
+const NATIVE = Platform.OS !== 'web';
+
 const IMAGE_MS = 5000; // 5 sekunder pr. moment
 const VIDEO_MS = 15000;
 const shadow = { textShadowColor: 'rgba(0,0,0,0.4)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 };
@@ -110,11 +113,11 @@ export function MomentStory({ moments, startAtUnseen, onEnd, onBeforeStart, onCl
       onPanResponderRelease: (_e, g) => {
         setHeld(false);
         if (g.dy > 110) closeRef.current();
-        else Animated.timing(drag, { toValue: 0, duration: 200, useNativeDriver: false }).start();
+        else Animated.timing(drag, { toValue: 0, duration: 200, useNativeDriver: NATIVE }).start();
       },
       onPanResponderTerminate: () => {
         setHeld(false);
-        Animated.timing(drag, { toValue: 0, duration: 200, useNativeDriver: false }).start();
+        Animated.timing(drag, { toValue: 0, duration: 200, useNativeDriver: NATIVE }).start();
       },
     }),
   ).current;

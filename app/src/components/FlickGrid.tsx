@@ -25,7 +25,7 @@ export function FlickGrid({ flicks }: { flicks: PostCard[] }) {
         >
           <View style={s.fill}>
             {f.media_type === 'image' && f.image_paths[0] ? (
-              <Image source={imageSource(f.image_paths[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+              <Image cachePolicy="memory-disk" source={imageSource(f.image_paths[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
             ) : (
               <VideoThumb path={f.image_paths[0]} />
             )}

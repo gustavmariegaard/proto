@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View, Platform } from 'react-native';
 import { IconButton } from '@/components/IconButton';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -15,6 +15,8 @@ import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import type { PostCard as Post } from '@/lib/types';
 import { color, radius, TAB_SPACE, TAP } from '@/theme/tokens';
+import { PostSkeleton } from '@/components/Skeleton';
+import { readCacheSync, writeCache } from '@/lib/cache';
 
 type Interest = { topic: string; active: boolean };
 
@@ -31,6 +33,9 @@ export default function Debate() {
 function PersonDebate() {
   const me = useMe();
   const [interests, setInterests] = useState<Interest[]>([]);
+  // Skift mellem Interesser/Følger og mellem dig/side: sidst viste debat vises med det samme og opdateres i baggrunden
+  const cacheKey = (m: string, pid: string | null) => `debat.${me.id}.${pid ?? 'p'}.${m}`;
+  // (Ikke ved første start: der vides endnu ikke, om man er sig selv eller en side)
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [muted, setMuted] = useState<{ id: string; name: string } | null>(null);
@@ -52,9 +57,20 @@ function PersonDebate() {
         : supabase.rpc(mode === 'foelger' ? 'feed_debate_network' : 'feed_debate', { before, max_rows: 50 }),
     ]);
     setInterests(i as Interest[]);
-    setPosts(((p ?? []) as Post[]).map(normalize));
+    const list = ((p ?? []) as Post[]).map(normalize);
+    setPosts(list);
+    writeCache(cacheKey(mode, pageId), list);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me.id, mode, pageId]);
+
+  // Skifter man mellem sig selv og en side, vises den rigtige debat (aldrig den forrige aktørs)
+  const lastActor = useRef(pageId);
+  useEffect(() => {
+    if (lastActor.current === pageId) return;
+    lastActor.current = pageId;
+    setPosts(readCacheSync<Post[]>(cacheKey(mode, pageId)) ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -97,7 +113,7 @@ function PersonDebate() {
         label="Vis debat fra"
         value={mode}
         onChange={(m) => {
-          setPosts(null);
+          setPosts(readCacheSync<Post[]>(cacheKey(m, pageId)) ?? null);
           setMode(m);
         }}
         options={[
@@ -148,7 +164,7 @@ function PersonDebate() {
         ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
         ListEmptyComponent={
           posts === null ? (
-            <ActivityIndicator color={color.textPrimary} style={{ marginTop: 24 }} />
+            <PostSkeleton />
           ) : (
             <T v="bodyS" c={color.textSecondary}>
               {mode === 'foelger'

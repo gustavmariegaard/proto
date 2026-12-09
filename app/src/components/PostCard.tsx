@@ -144,7 +144,7 @@ function PostCardInner({ post, onRemoved, onComments, feed = false }: Props) {
           <Pressable accessibilityRole="link" accessibilityLabel={`Gå til ${post.group_name ?? post.event_title}`} onPress={() => router.push(ctx as never)} style={s.groupPic}>
             <View style={s.groupThumb}>
               {post.group_id && post.group_avatar_path ? (
-                <Image source={imageSource(post.group_avatar_path)} style={s.fill} contentFit="cover" />
+                <Image cachePolicy="memory-disk" source={imageSource(post.group_avatar_path)} style={s.fill} contentFit="cover" />
               ) : post.group_id ? (
                 <T style={s.groupInitials} c={color.avatarSandFg}>
                   {(post.group_name ?? '?')
@@ -214,7 +214,7 @@ function PostCardInner({ post, onRemoved, onComments, feed = false }: Props) {
       {post.image_paths[0] && post.media_type !== 'video' && (
         // Billedet vises i sit eget format: højst 4:5 (højt) og højst 1,91:1 (bredt)
         <Pressable accessibilityRole="button" onPress={openMedia} accessibilityLabel="Vis billedet i fuld skærm">
-          <Image
+          <Image cachePolicy="memory-disk"
             source={imageSource(post.image_paths[0])}
             style={[s.image, { aspectRatio: ratio }]}
             contentFit="cover"

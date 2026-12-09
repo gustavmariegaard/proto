@@ -4,6 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, darkMode, shadow } from '@/theme/tokens';
 import { T } from './T';
 
+/** Animationer af flytning og gennemsigtighed kører på telefonens egen tråd (web understøtter det ikke) */
+const NATIVE = Platform.OS !== 'web';
+
 type Size = 'half' | 'full' | 'auto';
 
 /**
@@ -111,7 +114,7 @@ export function Sheet({
     setSize(initialSize);
     drag.setValue(0);
     slide.setValue(1);
-    Animated.timing(slide, { toValue: 0, duration: 250, easing: Easing.out(Easing.ease), useNativeDriver: false }).start();
+    Animated.timing(slide, { toValue: 0, duration: 250, easing: Easing.out(Easing.ease), useNativeDriver: NATIVE }).start();
   }, [open, initialSize, drag, slide]);
 
   const pan = useRef(
@@ -122,7 +125,7 @@ export function Sheet({
       onPanResponderRelease: (_, g) => {
         const d = g.dy;
         const cur = sizeRef.current;
-        Animated.timing(drag, { toValue: 0, duration: 150, useNativeDriver: false }).start();
+        Animated.timing(drag, { toValue: 0, duration: 150, useNativeDriver: NATIVE }).start();
         if (cur === 'auto') {
           if (d > 80) closeRef.current();
           return;

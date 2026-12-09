@@ -19,7 +19,7 @@ export function ListingCard({ listing, mine, own }: { listing: ListingRow; mine?
       style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.98 }] }]}
     >
       <View style={s.media}>
-        <Image source={imageSource(listing.image_paths[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+        <Image cachePolicy="memory-disk" source={imageSource(listing.image_paths[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
         {/* Din egen annonce (fx i søgeresultater) */}
         {own && !mine && (
           <View style={s.own}>

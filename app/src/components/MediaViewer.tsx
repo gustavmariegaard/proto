@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { LightEdges } from './LightEdges';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { imageSource } from '@/lib/media';
@@ -11,6 +11,9 @@ import { Glass } from './Glass';
 import { Icon } from './Icon';
 import { T } from './T';
 import { VideoView } from './VideoView';
+
+/** Animationer af flytning og gennemsigtighed kører på telefonens egen tråd (web understøtter det ikke) */
+const NATIVE = Platform.OS !== 'web';
 
 type Props = {
   /** Stierne i media-mappen */
@@ -49,11 +52,11 @@ export function MediaViewer({ paths, video = false, startAt = 0, onClose, label 
   const closing = useRef(false);
 
   useEffect(() => {
-    Animated.timing(fade, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+    Animated.timing(fade, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start();
   }, [fade]);
 
   useEffect(() => {
-    Animated.timing(chromeA, { toValue: chrome ? 1 : 0, duration: 180, useNativeDriver: false }).start();
+    Animated.timing(chromeA, { toValue: chrome ? 1 : 0, duration: 180, useNativeDriver: NATIVE }).start();
   }, [chrome, chromeA]);
 
   // Start på det billede, man trykkede på
@@ -67,7 +70,7 @@ export function MediaViewer({ paths, video = false, startAt = 0, onClose, label 
     closing.current = true;
     onClose();
   };
-  const close = () => Animated.timing(fade, { toValue: 0, duration: 160, useNativeDriver: false }).start(done);
+  const close = () => Animated.timing(fade, { toValue: 0, duration: 160, useNativeDriver: NATIVE }).start(done);
 
   // Træk ned for at lukke (kun lodrette træk, så man stadig kan stryge mellem billeder)
   const pan = useMemo(
@@ -78,14 +81,14 @@ export function MediaViewer({ paths, video = false, startAt = 0, onClose, label 
         onPanResponderRelease: (_e, g) => {
           if (g.dy > 120 || g.vy > 0.9) {
             Animated.parallel([
-              Animated.timing(dragY, { toValue: height, duration: 180, useNativeDriver: false }),
-              Animated.timing(fade, { toValue: 0, duration: 180, useNativeDriver: false }),
+              Animated.timing(dragY, { toValue: height, duration: 180, useNativeDriver: NATIVE }),
+              Animated.timing(fade, { toValue: 0, duration: 180, useNativeDriver: NATIVE }),
             ]).start(done);
           } else {
-            Animated.spring(dragY, { toValue: 0, useNativeDriver: false, bounciness: 4 }).start();
+            Animated.spring(dragY, { toValue: 0, useNativeDriver: NATIVE, bounciness: 4 }).start();
           }
         },
-        onPanResponderTerminate: () => Animated.spring(dragY, { toValue: 0, useNativeDriver: false }).start(),
+        onPanResponderTerminate: () => Animated.spring(dragY, { toValue: 0, useNativeDriver: NATIVE }).start(),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [height],
