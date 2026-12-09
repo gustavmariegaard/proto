@@ -487,3 +487,32 @@ $$;
 revoke all on function public.cand_interests(timestamptz, int) from public, anon;
 revoke all on function public.cand_page_kind(uuid, text, text, timestamptz, int) from public, anon;
 grant execute on function public.cand_interests(timestamptz, int), public.cand_page_kind(uuid, text, text, timestamptz, int) to authenticated;
+
+-- Fællesskabsnoter for mange opslag på én gang (feedet spørger ikke længere én gang pr. opslag)
+create or replace function public.notes_for_posts(ids uuid[])
+returns table (post_id uuid, id uuid, text text, sources text[], created_at timestamptz, status text, ratings bigint, mine boolean, my_rating text, my_reasons text[])
+language sql stable security definer set search_path = public as $$
+  select
+    n.post_id, n.id, n.text, n.sources, n.created_at, note_status(n.id),
+    (select count(*) from note_ratings c where c.note_id = n.id),
+    n.author_id = auth.uid(),
+    nr.rating, coalesce(nr.reasons, '{}')
+  from notes n
+  left join note_ratings nr on nr.note_id = n.id and nr.user_id = auth.uid()
+  where n.post_id = any (ids[1:100]) and can_see_post(auth.uid(), n.post_id)
+  order by n.created_at desc;
+$$;
+grant execute on function public.notes_for_posts(uuid[]) to authenticated;
+create index if not exists notes_post on public.notes (post_id, created_at desc);
+
+-- Prikkerne ved beskeder og klokken: begge tal i ét lille kald (i stedet for hele samtalelisten)
+create or replace function public.unread_counts()
+returns table (messages bigint, notifications bigint) language sql stable security definer set search_path = public as $$
+  select
+    (select count(*) from conversation_members me
+      join conversations c on c.id = me.conversation_id
+      join lateral (select m.sender_id from messages m where m.conversation_id = c.id order by m.created_at desc limit 1) lm on true
+      where me.user_id = auth.uid() and lm.sender_id <> auth.uid() and c.last_message_at > me.last_read_at),
+    (select count(*) from notifications where user_id = auth.uid() and read_at is null);
+$$;
+grant execute on function public.unread_counts() to authenticated;

@@ -68,6 +68,20 @@ function rank(p: { name: string; username: string }, term: string) {
   return 10;
 }
 
+/** Opslag, der matcher søgningen (tekst eller forfatter). Falder tilbage til den gamle søgning, hvis databasen ikke er opdateret. */
+async function searchPosts(term: string) {
+  const res = await supabase.rpc('search_posts', { q: term, max_rows: 30 });
+  if (!res.error) return res;
+  const like = `%${term}%`;
+  return supabase
+    .from('post_cards')
+    .select('id, author_name, author_avatar_path, text, image_paths, media_type')
+    .in('kind', ['feed', 'debat'])
+    .or(`text.ilike.${like},author_name.ilike.${like}`)
+    .order('created_at', { ascending: false })
+    .limit(30);
+}
+
 async function search(me: string, q: string): Promise<Results> {
   const term = clean(q);
   const like = `%${term}%`;
@@ -80,12 +94,16 @@ async function search(me: string, q: string): Promise<Results> {
           .eq('follower_id', me)
           .eq('status', 'accepted')
           .limit(30),
-    (term
-      ? supabase.from('post_cards').select('id, author_name, author_avatar_path, text, image_paths, media_type').in('kind', ['feed', 'debat']).or(`text.ilike.${like},author_name.ilike.${like}`)
-      : supabase.from('post_cards').select('id, author_name, author_avatar_path, text, image_paths, media_type').in('kind', ['feed', 'debat']).neq('author_id', me)
-    )
-      .order('created_at', { ascending: false })
-      .limit(term ? 30 : 4),
+    // Søgning i opslag via search_posts (bruger indeks); uden søgning: de nyeste fire
+    term
+      ? searchPosts(term)
+      : supabase
+          .from('post_cards')
+          .select('id, author_name, author_avatar_path, text, image_paths, media_type')
+          .in('kind', ['feed', 'debat'])
+          .neq('author_id', me)
+          .order('created_at', { ascending: false })
+          .limit(4),
     term
       ? supabase.from('group_cards').select('id, name, avatar_path, members').ilike('name', like).limit(30)
       : supabase.from('group_cards').select('id, name, avatar_path, members').eq('my_status', 'medlem').limit(30),
