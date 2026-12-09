@@ -126,7 +126,7 @@ from vc join vu u on u.n = vc.n + 500, generate_series(1, 20) m;
 
 -- 300 annoncer rundt i Danmark
 insert into listings (seller_id, title, description, price, category, condition, image_paths, city, lat, lng)
-select u.id, (array['Cykel','Sofa','Barnevogn','iPhone','Polestar 2','Jakke'])[1 + g % 6] || ' ' || g, 'Fin stand', 100 * g, (array['Cykler','Møbler','Børn','Elektronik','Biler','Tøj'])[1 + g % 6], 'God', array['vol/l' || g || '.jpg'], 'By', 54.8 + random() * 2.9, 8.1 + random() * 4.4
+select u.id, (array['Cykel','Sofa','Barnevogn','iPhone','Elcykel','Jakke'])[1 + g % 6] || ' ' || g, 'Fin stand', 100 * g, (array['Cykler','Møbler','Børn','Elektronik','Biler','Tøj'])[1 + g % 6], 'God', array['vol/l' || g || '.jpg'], 'By', 54.8 + random() * 2.9, 8.1 + random() * 4.4
 from generate_series(1, 300) g join vu u on u.n = 1 + g % 2000;
 
 commit;
