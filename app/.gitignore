@@ -44,3 +44,4 @@ yarn-error.*
 .env
 e2e/.creds.json
 e2e/screens/
+e2e/bench-*.json
