@@ -90,20 +90,29 @@
       "expo-status-bar",
       "expo-font",
       "expo-image",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       "expo-notifications",
       [
         "expo-image-picker",
         {
           "photosPermission": "ciircle bruger dine billeder, når du vælger et profilbillede, deler et opslag, et moment eller en annonce.",
-          "cameraPermission": "ciircle bruger kameraet, når du tager billeder og videoer til opslag og moments.",
-          "microphonePermission": "ciircle bruger mikrofonen, når du optager videoer."
+          "cameraPermission": "ciircle bruger kameraet, når du tager billeder og videoer til opslag og moments, og til videoopkald.",
+          "microphonePermission": "ciircle bruger mikrofonen til opkald og når du optager videoer."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "ciircle bruger din placering til at vise annoncer i nærheden på Torvet. Den gemmes kun afrundet."
+          "locationWhenInUsePermission": "ciircle bruger din placering til at vise annoncer i nærheden på Torvet. Den gemmes kun afrundet.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
         }
       ],
       [
@@ -122,8 +131,8 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "ciircle bruger kameraet til videoopkald.",
-          "microphonePermission": "ciircle bruger mikrofonen til opkald."
+          "cameraPermission": "ciircle bruger kameraet, når du tager billeder og videoer til opslag og moments, og til videoopkald.",
+          "microphonePermission": "ciircle bruger mikrofonen til opkald og når du optager videoer."
         }
       ]
     ],
@@ -132,6 +141,14 @@
       "eas": {
         "projectId": "a85723e1-516d-4899-a026-a938801933d9"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a85723e1-516d-4899-a026-a938801933d9",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
     }
   }
 }
