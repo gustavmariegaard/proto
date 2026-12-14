@@ -125,3 +125,31 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Når testene er bestået: send samme udgave direkte til de installerede iPhone-apps (EAS Update).
+  # Springes over, indtil EXPO_TOKEN er lagt ind som hemmelighed.
+  iphone-update:
+    needs: [test, build]
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app-src/app
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_SUPABASE_URL: https://pgxpcrynivyvfivxalxr.supabase.co
+      EXPO_PUBLIC_SUPABASE_KEY: sb_publishable_kBta1LMLbJAvmBQWsXji5A_DJWrjCVu
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: app
+          path: app-src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app-src/app/package-lock.json
+      - run: npm ci
+      - name: Send opdatering til iPhone-appen
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "EXPO_TOKEN mangler, springer over"; exit 0; fi
+          npx -y eas-cli@latest update --channel production --platform ios --non-interactive --message "$(git -C .. log -1 --pretty=%s | cut -c1-100)"
