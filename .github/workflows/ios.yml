@@ -1,0 +1,74 @@
+# Bygger iPhone-appen (branchen "app") hos Expo og sender den til TestFlight.
+# Startes manuelt: Actions → "iPhone til TestFlight" → Run workflow.
+#
+# Hemmeligheder (Settings → Secrets and variables → Actions → Secrets), lægges ind af jer selv:
+#   EXPO_TOKEN          adgangsnøgle fra expo.dev (Account settings → Access tokens)
+#   ASC_API_KEY_P8      hele indholdet af .p8-filen fra App Store Connect (Users and Access → Integrations)
+#   ASC_API_KEY_ID      nøglens Key ID
+#   ASC_API_ISSUER_ID   Issuer ID (står øverst på samme side)
+#   APPLE_TEAM_ID       jeres Team ID (developer.apple.com → Membership)
+# Variabel (Settings → Secrets and variables → Actions → Variables):
+#   ASC_APP_ID          appens "Apple ID" (tal) fra App Store Connect → appen → App Information
+name: iPhone til TestFlight
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: app-src/app
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_ASC_API_KEY_PATH: /tmp/asc.p8
+      EXPO_ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+      EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+      EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      EXPO_APPLE_TEAM_TYPE: COMPANY_OR_ORGANIZATION
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: app
+          path: app-src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app-src/app/package-lock.json
+      - run: npm ci
+      - name: Tjek at hemmelighederne findes (uden at vise dem)
+        env:
+          ASC_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_APP_ID: ${{ vars.ASC_APP_ID }}
+        run: |
+          for v in EXPO_TOKEN EXPO_ASC_KEY_ID EXPO_ASC_ISSUER_ID EXPO_APPLE_TEAM_ID ASC_P8 ASC_APP_ID; do
+            if [ -z "${!v}" ]; then echo "Mangler: $v (se kommentaren øverst i ios.yml)"; exit 1; fi
+          done
+      - name: Apples nøgle som fil (kun på byggemaskinen, slettes bagefter)
+        env:
+          ASC_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: printf '%s\n' "$ASC_P8" > /tmp/asc.p8
+      - name: Forbind projektet til Expo
+        run: |
+          if ! node -e "process.exit(require('./app.json').expo.extra?.eas?.projectId ? 0 : 1)"; then
+            npx -y eas-cli@latest init --non-interactive --force
+          fi
+          echo "Expo-projekt: $(node -e "console.log(require('./app.json').expo.extra.eas.projectId)")"
+      - name: Indsend-opsætning til TestFlight
+        env:
+          ASC_APP_ID: ${{ vars.ASC_APP_ID }}
+        run: |
+          node -e "
+            const fs=require('fs'); const j=JSON.parse(fs.readFileSync('eas.json','utf8'));
+            j.submit = j.submit || {}; j.submit.production = { ios: {
+              ascAppId: process.env.ASC_APP_ID, appleTeamId: process.env.EXPO_APPLE_TEAM_ID,
+              ascApiKeyPath: '/tmp/asc.p8', ascApiKeyId: process.env.EXPO_ASC_KEY_ID, ascApiKeyIssuerId: process.env.EXPO_ASC_ISSUER_ID } };
+            fs.writeFileSync('eas.json', JSON.stringify(j, null, 2));"
+      - name: Byg hos Expo og send til TestFlight
+        run: npx -y eas-cli@latest build --platform ios --profile production --non-interactive --auto-submit --wait
+      - name: Ryd op
+        if: always()
+        run: rm -f /tmp/asc.p8
