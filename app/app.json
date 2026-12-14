@@ -126,6 +126,12 @@
           "microphonePermission": "ciircle bruger mikrofonen til opkald."
         }
       ]
-    ]
+    ],
+    "owner": "ciircle",
+    "extra": {
+      "eas": {
+        "projectId": "a85723e1-516d-4899-a026-a938801933d9"
+      }
+    }
   }
 }
