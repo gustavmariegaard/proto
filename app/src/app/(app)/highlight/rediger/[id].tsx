@@ -31,6 +31,7 @@ export default function HighlightEdit() {
   const [choosingCover, setChoosingCover] = useState(false);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     Promise.all([highlightMoments(id), myMoments(me.id)]).then(([h, mine]) => {
@@ -61,6 +62,12 @@ export default function HighlightEdit() {
     await saveHighlight(me.id, title, next, id);
     if (router.canGoBack()) router.back();
     else router.replace(`/highlight/samling/${id}`);
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    await deleteHighlight(id);
+    router.replace('/profil');
   };
 
   const tap = (mid: string) => {
@@ -126,7 +133,24 @@ export default function HighlightEdit() {
         <Button variant="secondary" block onPress={() => setAdding(true)}>
           Tilføj fra dine billeder
         </Button>
+        <Button variant="danger" style={{ alignSelf: 'center' }} onPress={() => setConfirmDelete(true)}>
+          Slet highlight
+        </Button>
       </ScrollView>
+
+      <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Slet highlight?" dim initialSize="auto">
+        <View style={{ gap: 12 }}>
+          <T v="bodyS" c={color.textSecondary}>
+            Highlightet forsvinder fra din profil. Dine billeder bliver ikke slettet.
+          </T>
+          <Button variant="danger" block loading={busy} onPress={remove}>
+            Slet highlight
+          </Button>
+          <Button variant="secondary" block onPress={() => setConfirmDelete(false)}>
+            Annuller
+          </Button>
+        </View>
+      </Sheet>
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Tilføj fra dine billeder" initialSize="half" dim>
         {others.length === 0 ? (

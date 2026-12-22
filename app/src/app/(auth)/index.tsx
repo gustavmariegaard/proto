@@ -59,7 +59,7 @@ export default function Landing() {
             onPress={() => router.push('/opret-konto')}
             style={({ pressed }) => [s.primary, pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] }]}
           >
-            <T v="label" c={color.textPrimary} style={s.btnText}>
+            <T v="label" c={color.onButtonGreen} style={s.btnText}>
               Opret konto
             </T>
           </Pressable>
@@ -104,7 +104,7 @@ const s = StyleSheet.create({
     borderColor: color.accentBg,
   },
   actions: { gap: 12 },
-  primary: { height: 54, borderRadius: radius.pill, backgroundColor: color.accent, alignItems: 'center', justifyContent: 'center' },
+  primary: { height: 54, borderRadius: radius.pill, backgroundColor: color.buttonGreen, alignItems: 'center', justifyContent: 'center' },
   secondary: {
     height: 54,
     borderRadius: radius.pill,
