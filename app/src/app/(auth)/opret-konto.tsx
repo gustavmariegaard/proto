@@ -13,7 +13,7 @@ import { color, font, radius, TAP } from '@/theme/tokens';
 
 type InputRef = React.ComponentRef<typeof TextInput>;
 
-const MIN_AGE = 13;
+const MIN_AGE = 15;
 const STEPS = 3;
 
 /** Webadressen, linket i bekræftelsesmailen skal føre tilbage til */

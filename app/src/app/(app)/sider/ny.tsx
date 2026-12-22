@@ -2,12 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { useAvatarPicker } from '@/components/AvatarCropper';
 import { Button } from '@/components/Button';
-import { MoreScreen, PhotoPicker } from '@/components/MoreParts';
+import { PhotoPicker } from '@/components/MoreParts';
 import { T } from '@/components/T';
 import { TextField } from '@/components/TextField';
 import { uploadImage } from '@/lib/media';
 import { useMe } from '@/lib/session';
-import { loadMyPages, switchTo, useUnderGuardian } from '@/lib/actingAs';
+import { loadMyPages, switchTo } from '@/lib/actingAs';
 import { CreateButton, CreateLabel, CreateShell, MintTile, OptionRow } from '@/components/CreateFlow';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { cleanNumber, countries, detectCountry, lookupOrg, orgNumberProblem, orgNumberValid, suggestCountry, verifyPage, type OrgCountry, type OrgLookup, type OrgType } from '@/lib/orgNumber';
@@ -49,7 +49,6 @@ export default function NewPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { choose, cropper } = useAvatarPicker(setPhoto);
-  const child = useUnderGuardian(me.id);
   const c = countries.find((x) => x.value === country)!;
   const problem = orgNumberProblem(country, nr);
   const hint = suggestCountry(country, nr);
@@ -96,30 +95,11 @@ export default function NewPage() {
       }
       throw new Error('taget');
     } catch (e) {
-      setError(/forældrekontrol/.test(String((e as { message?: string })?.message)) ? 'Du kan ikke oprette en side, mens du er under forældrekontrol.' : 'Siden kunne ikke oprettes. Prøv igen.');
+      setError('Siden kunne ikke oprettes. Prøv igen.');
       setBusy(false);
     }
   };
 
-  // Under forældrekontrol: ingen sider (databasen afviser det også)
-  if (child) {
-    return (
-      <MoreScreen title="Opret side" fallback="/sider">
-        <View style={s.blocked}>
-          <MintTile icon="lock" size={48} />
-          <T v="titleL" style={s.center}>
-            Sider kræver, at du ikke er under forældrekontrol
-          </T>
-          <T v="bodyS" c={color.textSecondary} style={s.center}>
-            Du er tilknyttet en forælder, og derfor kan du ikke oprette sider eller få en rolle på en side. Spørg din forælder, hvis du har spørgsmål.
-          </T>
-          <Button variant="secondary" block onPress={() => (router.canGoBack() ? router.back() : router.replace('/sider'))}>
-            Tilbage
-          </Button>
-        </View>
-      </MoreScreen>
-    );
-  }
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/sider'));
 
@@ -300,6 +280,4 @@ export default function NewPage() {
 const s = StyleSheet.create({
   list: { alignSelf: 'stretch', gap: 10 },
   found: { alignSelf: 'stretch', flexDirection: 'row', gap: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: color.accentBg, backgroundColor: color.bgSurface },
-  blocked: { alignItems: 'center', gap: 10, alignSelf: 'stretch', padding: 20, borderRadius: 24, borderWidth: 1, borderColor: color.borderDefault, backgroundColor: color.bgSurface },
-  center: { textAlign: 'center' },
 });

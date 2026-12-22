@@ -29,19 +29,16 @@ export default function Settings() {
   const schemeHint = schemePref === 'system' ? 'Følger telefonen' : schemePref === 'moerk' ? 'Mørk' : 'Lys';
   const [language, setLanguage] = useState('da');
   const [status, setStatus] = useState<Status>('ingen');
-  const [children, setChildren] = useState<string[]>([]);
   // Moderatorer (udpeget i Supabase) får en ekstra række til anmeldelser
   const [moderator, setModerator] = useState(false);
 
   const load = useCallback(async () => {
-    const [lang, pf, kids] = await Promise.all([
+    const [lang, pf] = await Promise.all([
       supabase.from('user_settings').select('language').eq('user_id', me.id).maybeSingle(),
       supabase.from('public_figure_applications').select('status').eq('user_id', me.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-      supabase.rpc('my_children'),
     ]);
     setLanguage((lang.data as { language: string } | null)?.language ?? 'da');
     setStatus(((pf.data as { status: Status } | null)?.status ?? 'ingen') as Status);
-    setChildren(((kids.data ?? []) as { name: string }[]).map((c) => c.name.split(' ')[0]!));
     const { data: mod } = await supabase.rpc('am_i_moderator');
     setModerator(mod === true);
   }, [me.id]);
@@ -143,14 +140,6 @@ export default function Settings() {
         />
       </Group>
 
-      <Group title="Familie">
-        <SetRow
-          icon="user"
-          title="Forældrekontrol"
-          hint={children.length ? `${children.join(' og ')} er tilknyttet` : 'Tilknyt dine børn, og bestem hvad de kan se'}
-          onPress={() => router.push('/foraeldrekontrol')}
-        />
-      </Group>
 
       <Group title="Om og jura">
         <SetRow icon="info" title="Privatlivspolitik" hint="Hvilke data vi behandler, og dine rettigheder" onPress={() => router.push('/indstillinger/jura/privatlivspolitik')} />

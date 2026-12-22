@@ -18,7 +18,7 @@ Prototypen (web) ligger stadig i roden af repoet og på branchen `prototype`.
 
 **Trin 2 (med):** moments og highlights, Hjem med Brugere/Interesser, Del (besked, opslag, moment), Flicks med video, Torvet (annoncer, afstand, Til dig, skriv til sælger), begivenheder, grupper, sider, Udvid cirkel, Skaber, sprog og oversættelse (indstilling), ansøgning om offentlig person, forældrekontrol (kode), privatlivspolitik og databehandleraftale.
 
-Ikke med endnu: MitID, ægte oversættelse af indhold, håndhævelse af skærmtid m.m. i forældrekontrol, og ægte end-to-end-kryptering af beskeder.
+Ikke med endnu: MitID, ægte oversættelse af indhold og ægte end-to-end-kryptering af beskeder.
 Beskeder er beskyttet af databasens regler og krypteret på serveren, men **ikke** end-to-end. Appen skriver derfor ikke "End-to-end-krypteret".
 
 ## Mapper
@@ -63,9 +63,10 @@ På en telefon: installér **Expo Go**, kør `npx expo start` og scan QR-koden (
 
 ## Før appen åbnes for alle
 
-- MitID og aldersgrænse, forældrekontrol.
+- MitID ved oprettelse (aldersgrænse 15 år, se nedenfor).
 - End-to-end-kryptering af beskeder (plan i dokumentet "ændringer og plan for en rigtig app").
 - Moderation af rapporter (læses i dag i Supabase-dashboardet), sikkerhedsgennemgang, privatlivspolitik og databehandleraftaler.
 - Fællesskabsnoter vises i testen med det samme. Slå den rigtige regel til ved at lade `notes_show_immediately()` returnere `false`.
+- **Alder: MitID ved oprettelse.** Aldersgrænsen er 15 år (som regeringens lovforslag, ventet i kraft 1. juli 2027). I dag skriver man selv sin fødselsdato, og databasen afviser alle under 15 (`min_age()`). Før appen åbnes for alle: bekræft alderen med MitID, når kontoen oprettes (kræver aftale med en MitID-broker og koster penge per login). Gem kun "over 15: ja/nej" og fødselsdatoen, ikke CPR-nummeret.
 - **Sider: officielt CVR-opslag.** Ansøg om Erhvervsstyrelsens gratis "System-til-system adgang til CVR-data" (virk.dk). Gem brugernavn og adgangskode som hemmeligheder i Supabase (Edge Functions → Secrets): `CVR_ES_USER` og `CVR_ES_PASS`. Funktionen `cvr` bruger dem så automatisk i stedet for cvrapi.dk (som i dag afviser opslag fra Supabase, så danske sider godkendes manuelt).
 - **Sider: bevis for, at man hører til virksomheden eller foreningen (MitID Erhverv).** Et CVR-opslag beviser kun, at virksomheden findes, ikke at personen må repræsentere den. Indfør login med MitID Erhverv ved oprettelse af en side (kræver aftale med en MitID-udbyder/broker og koster penge), så kun personer, der må handle på virksomhedens vegne, kan oprette og bekræfte siden. Indtil da: manuel godkendelse (sæt `verified_at` på siden i Supabase → Table Editor → pages).

@@ -4289,3 +4289,10 @@ returns table (messages bigint, notifications bigint) language sql stable securi
     (select count(*) from notifications where user_id = auth.uid() and read_at is null);
 $$;
 grant execute on function public.unread_counts() to authenticated;
+
+-- ===== 20261222100000_min_age_15.sql =====
+-- Aldersgrænse 15 år (som regeringens lovforslag), og forældrekontrol er taget ud af appen.
+-- Eksisterende forældre-tilknytninger fjernes, så ingen er begrænset af en funktion, der ikke længere findes.
+-- Kan køres flere gange uden skade.
+create or replace function public.min_age() returns int language sql immutable as $$ select 15 $$;
+delete from public.guardian_links;

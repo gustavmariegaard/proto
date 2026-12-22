@@ -203,30 +203,3 @@ export function translationPreview(code: string) {
 
 /** Europas sprog, Dansk først og resten efter dansk navn */
 export const sortedLanguages = [...europeanLanguages].sort((a, b) => (a.code === 'da' ? -1 : b.code === 'da' ? 1 : a.da.localeCompare(b.da, 'da')));
-
-/* ---------- Forældrekontrol ---------- */
-
-export const childAreas = [
-  { id: 'moments', title: 'Moments', hint: 'Se og dele moments, der forsvinder efter 24 timer.' },
-  { id: 'flicks', title: 'Flicks', hint: 'Korte videoer. Kun fra folk og sider, barnet følger.' },
-  { id: 'debat', title: 'Offentlig debat', hint: 'Opslag om emner fra personer, barnet ikke kender.' },
-  { id: 'sider', title: 'Sider og interesser', hint: 'Nyt fra sider, barnet følger.' },
-  { id: 'grupper', title: 'Grupper', hint: 'Fx sportsklubben eller klassens gruppe.' },
-  { id: 'torvet', title: 'Torvet', hint: 'Køb og salg mellem brugere.' },
-  { id: 'begivenheder', title: 'Begivenheder', hint: 'Se og tilmelde sig begivenheder.' },
-] as const;
-
-export const screenTimeOptions = ['30 min.', '60 min.', '2 timer', 'Ingen grænse'];
-
-/** Dansk ejefald: Emil → Emils, Klaus → Klaus' */
-export const possessive = (name: string) => (/[sxz]$/i.test(name) ? `${name}'` : `${name}s`);
-
-/** Alder ud fra fødselsdato */
-export function ageOf(birthdate: string | null) {
-  if (!birthdate) return null;
-  const b = new Date(birthdate);
-  const n = new Date();
-  let a = n.getFullYear() - b.getFullYear();
-  if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--;
-  return a;
-}

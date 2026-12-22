@@ -51,9 +51,7 @@ export default function NotificationSettings() {
       <T v="headingM" accessibilityRole="header" style={{ marginTop: 8 }}>
         Giv mig besked om
       </T>
-      <View style={{ opacity: push.state === 'on' ? 1 : 0.55 }}>
-        <ToggleList rows={kinds} values={values} onToggle={toggle} />
-      </View>
+      <ToggleList rows={kinds} values={values} onToggle={toggle} />
       <T v="caption" c={color.textSecondary}>
         Du kan altid se alt under klokken i appen, også det du ikke får push om.
       </T>

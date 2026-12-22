@@ -84,20 +84,3 @@ export function useActingAs(userId: string) {
   return { acting: snap.userId === userId ? snap.acting : PERSON, pages: snap.pages ?? [], refresh, switchTo: (p: MyPage | null) => switchTo(userId, p) };
 }
 
-/** Er du under forældrekontrol? Så kan du ikke oprette sider eller få en rolle på en side. */
-let guardianCache: { userId: string; value: boolean } | null = null;
-export function useUnderGuardian(userId: string) {
-  const [value, setValue] = useState<boolean | null>(guardianCache?.userId === userId ? guardianCache.value : null);
-  useEffect(() => {
-    let live = true;
-    supabase.rpc('is_under_guardian', { u: userId }).then(({ data, error }) => {
-      const v = !error && data === true;
-      guardianCache = { userId, value: v };
-      if (live) setValue(v);
-    });
-    return () => {
-      live = false;
-    };
-  }, [userId]);
-  return value;
-}

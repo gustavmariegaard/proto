@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { coverOf, HighlightMedia } from '@/components/HighlightTile';
+import { MintTile } from '@/components/CreateFlow';
 import { Icon } from '@/components/Icon';
 import { PageHeader } from '@/components/PageHeader';
 import { Masonry, photoHeights, photoStyle } from '@/components/ProfileMasonry';
@@ -138,16 +139,20 @@ export default function HighlightEdit() {
         </Button>
       </ScrollView>
 
-      <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Slet highlight?" dim initialSize="auto">
-        <View style={{ gap: 12 }}>
-          <T v="bodyS" c={color.textSecondary}>
+      <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} dim initialSize="auto">
+        <View style={s.confirm}>
+          <MintTile icon="close" size={48} tone="danger" />
+          <T v="titleL" style={s.center}>
+            Slet highlight?
+          </T>
+          <T v="bodyS" c={color.textSecondary} style={s.center}>
             Highlightet forsvinder fra din profil. Dine billeder bliver ikke slettet.
           </T>
           <Button variant="danger" block loading={busy} onPress={remove}>
             Slet highlight
           </Button>
           <Button variant="secondary" block onPress={() => setConfirmDelete(false)}>
-            Annuller
+            Annullér
           </Button>
         </View>
       </Sheet>
@@ -176,6 +181,8 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bgApp },
   content: { gap: 14, paddingTop: 4, paddingHorizontal: 20, alignItems: 'flex-start' },
   full: { alignSelf: 'stretch' },
+  confirm: { alignItems: 'center', gap: 10, paddingTop: 8, paddingHorizontal: 20, paddingBottom: 24, alignSelf: 'stretch' },
+  center: { textAlign: 'center' },
   coverTag: { position: 'absolute', top: 8, left: 8 },
   // Markering: 26 px rund, mint med flueben, ellers hvid med kant
   check: {

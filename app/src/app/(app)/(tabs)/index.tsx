@@ -1,7 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, FlatList, RefreshControl, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, Platform } from 'react-native';
-import { Glass } from '@/components/Glass';
 import { MomentBubble } from '@/components/MomentBubble';
 import { PostCard } from '@/components/PostCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -238,12 +237,8 @@ export default function Home() {
           ]}
         >
           {asPage ? (
-            // Som side: ét samlet feed, ingen valg
-            <Glass style={s.asPage}>
-              <View style={s.asPageIn} accessibilityRole="header">
-                <T v="label">Feed</T>
-              </View>
-            </Glass>
+            // Som side: ét samlet feed, ingen valg – samme udseende som Feed/Sider
+            <SegmentedControl label="Feed" value="venner" onChange={() => {}} options={[{ value: 'venner', label: 'Feed' }]} />
           ) : (
             <SegmentedControl
               glass
@@ -271,7 +266,4 @@ const s = StyleSheet.create({
   moments: { marginHorizontal: -20 },
   momentsContent: { gap: 6, paddingHorizontal: 16, paddingBottom: 2 },
   empty: { textAlign: 'center', paddingTop: 24 },
-  // Samme skygge som Feed/Sider, så den skiller sig fra baggrunden
-  asPage: { height: 40, borderRadius: 999, ...shadow.tabbar, shadowOffset: { width: 0, height: 0 }, shadowRadius: 12 },
-  asPageIn: { height: '100%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
 });
